@@ -38,6 +38,27 @@ public enum DeviceErrorCode: Equatable, Hashable, Sendable {
         }
     }
 
+    public var rawValue: UInt8 {
+        switch self {
+        case .unknown: 0
+        case .badLength: 1
+        case .checksum: 2
+        case .unsupportedBlock: 3
+        case .unsupportedFunction: 4
+        case .operatorNotSupported: 5
+        case .invalidData: 6
+        case .dataUnavailable: 7
+        case .temporaryFailure: 8
+        case .timeout: 9
+        case .invalidState: 10
+        case .deviceNotFound: 11
+        case .deviceBusy: 12
+        case .invalidTransition: 15
+        case .insecureTransport: 20
+        case .other(let raw): raw
+        }
+    }
+
     /// True when the device is saying "this function does not exist here",
     /// as opposed to a transient or state-dependent failure.
     public var meansUnsupported: Bool {

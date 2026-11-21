@@ -1,0 +1,65 @@
+import BMAP
+import BoseKit
+import Foundation
+import IOBluetooth
+
+/// A Bose headphone paired with this Mac.
+public struct PairedHeadphones: Sendable, Equatable, Identifiable {
+    public let address: BluetoothAddress
+    public var name: String
+    /// Has a baseband connection to this Mac right now.
+    public var connected: Bool
+    /// From the Device ID record; nil if macOS hasn't cached it.
+    public var identity: ProductIdentity?
+    public var id: BluetoothAddress { address }
+
+    public init(address: BluetoothAddress, name: String, connected: Bool, identity: ProductIdentity?) {
+        self.address = address
+        self.name = name
+        self.connected = connected
+        self.identity = identity
+    }
+}
+
+public enum PairedHeadphonesLocator {
+    /// Paired Bose headphones, connected first. Runs off the main thread:
+    /// the first IOBluetooth call can block on the Bluetooth permission prompt.
+    public static func find() async -> [PairedHeadphones] {
+        await Task.detached(priority: .utility) { scan() }.value
+    }
+
+    private static func scan() -> [PairedHeadphones] {
+        let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        let found = devices.compactMap { device -> PairedHeadphones? in
+            guard let raw = device.addressString, let address = BluetoothAddress(string: raw) else { return nil }
+            let name = device.name ?? ""
+            let identity = DeviceIDRecord.identity(of: device)
+            if let identity {
+                guard identity.isBose else { return nil }
+            } else {
+                // No Device ID record cached: the only remaining evidence is the name.
+                guard looksLikeBose(name) else { return nil }
+                Log.record("No Device ID record for \(name) [\(address)]; matched by name", level: .info)
+            }
+            return PairedHeadphones(address: address, name: cleanName(name), connected: device.isConnected(),
+                                    identity: identity)
+        }
+        return found.sorted { lhs, rhs in
+            if lhs.connected != rhs.connected { return lhs.connected }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
+    }
+
+    private static func looksLikeBose(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return lower.contains("bose") || lower.contains("quietcomfort")
+    }
+
+    /// Strips the "LE-" prefix macOS shows for the LE half of dual-mode devices.
+    private static func cleanName(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.hasPrefix("LE-") ? String(trimmed.dropFirst(3)) : trimmed
+        return name.isEmpty ? "Bose headphones" : name
+    }
+}
+

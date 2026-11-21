@@ -35,4 +35,10 @@ import Testing
         #expect(DeviceErrorCode(rawValue: 20) == .insecureTransport)
         #expect(DeviceErrorCode(rawValue: 99) == .other(99))
     }
+
+    @Test func errorCodeRawValueRoundTrips() {
+        for raw in UInt8.min...UInt8.max {
+            #expect(DeviceErrorCode(rawValue: raw).rawValue == raw)
+        }
+    }
 }

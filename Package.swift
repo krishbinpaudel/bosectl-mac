@@ -35,7 +35,7 @@ let package = Package(
         // macOS integration: Bluetooth discovery, CoreAudio, preferences, logging.
         .target(
             name: "BoseSystem",
-            dependencies: ["BoseKit"],
+            dependencies: ["BMAP", "BoseTransport", "BoseKit"],
             swiftSettings: strict,
             linkerSettings: [
                 .linkedFramework("IOBluetooth"),
@@ -45,18 +45,18 @@ let package = Package(
         ),
 
         // App logic and SwiftUI views (testable library).
-        .target(name: "BoseBuddyCore", dependencies: ["BoseKit", "BoseSystem"], swiftSettings: strict),
+        .target(name: "BoseBuddyCore", dependencies: ["BMAP", "BoseTransport", "BoseKit", "BoseSystem"], swiftSettings: strict),
 
         // App shell: NSApplication, status item, popover hosting.
         .executableTarget(name: "BoseBuddy", dependencies: ["BoseBuddyCore"], swiftSettings: strict),
 
         // Read-only hardware exploration tool.
-        .executableTarget(name: "bose-probe", dependencies: ["BoseKit", "BoseSystem"], swiftSettings: strict),
+        .executableTarget(name: "bose-probe", dependencies: ["BMAP", "BoseTransport", "BoseKit", "BoseSystem"], swiftSettings: strict),
 
         .testTarget(name: "BMAPTests", dependencies: ["BMAP"], swiftSettings: strict),
         .testTarget(name: "BoseTransportTests", dependencies: ["BMAP", "BoseTransport"], swiftSettings: strict),
         .testTarget(name: "BoseKitTests", dependencies: ["BMAP", "BoseTransport", "BoseKit"], swiftSettings: strict),
-        .testTarget(name: "BoseSystemTests", dependencies: ["BoseSystem"], swiftSettings: strict),
-        .testTarget(name: "BoseBuddyTests", dependencies: ["BoseBuddyCore"], swiftSettings: strict),
+        .testTarget(name: "BoseSystemTests", dependencies: ["BMAP", "BoseKit", "BoseSystem"], swiftSettings: strict),
+        .testTarget(name: "BoseBuddyTests", dependencies: ["BMAP", "BoseTransport", "BoseKit", "BoseSystem", "BoseBuddyCore"], swiftSettings: strict),
     ]
 )
