@@ -4,19 +4,25 @@ import BoseKit
 import Observation
 import SwiftUI
 
-/// The menu bar item and its popover.
+/// The menu bar item and its panel.
 @MainActor
-final class StatusItemController: NSObject, NSPopoverDelegate {
+final class StatusItemController: NSObject {
     private let model: AppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let popover = NSPopover()
+    private let content: MenuBarPanelContent
+    private let panel: MenuBarPanel
+    private var isShown = false
     /// Event monitors installed while the panel is open; see `PanelDismissal`
-    /// for why the popover manages its own closing.
+    /// for why the panel manages its own closing.
     private var monitors: [Any] = []
     private var deactivationObserver: NSObjectProtocol?
 
     init(model: AppModel, actions: PopoverActions) {
         self.model = model
+        let hosting = NSHostingController(rootView: PopoverView(model: model, actions: actions))
+        hosting.sizingOptions = .preferredContentSize
+        content = MenuBarPanelContent(hosting)
+        panel = MenuBarPanel(contentViewController: content)
         super.init()
 
         if let button = item.button {
@@ -27,32 +33,65 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             button.toolTip = "BoseBuddy"
         }
 
-        popover.behavior = .applicationDefined
-        popover.animates = true
-        popover.delegate = self
-        let hosting = NSHostingController(rootView: PopoverView(model: model, actions: actions))
-        hosting.sizingOptions = .preferredContentSize
-        popover.contentViewController = hosting
+        // Height changes apply at once, like a popover's: animating the
+        // window while SwiftUI lays out looks like content lagging behind.
+        content.sizeChanged = { [weak self] size in self?.place(size: size) }
 
         observe()
     }
 
-    func showPopover() {
-        guard let button = item.button, !popover.isShown else { return }
-        NSApp.activate()
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
-        button.highlight(true)
+    func showPanel() {
+        guard !isShown else { return }
+        isShown = true
+        place(size: content.idealSize)
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.12
+            panel.animator().alphaValue = 1
+        }
+        item.button?.highlight(true)
         installMonitors()
         model.popoverOpened()
+    }
+
+    private func closePanel() {
+        guard isShown else { return }
+        isShown = false
+        removeMonitors()
+        item.button?.highlight(false)
+        model.popoverClosed()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.12
+            panel.animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                // Reopened while fading out: leave it up.
+                guard let self, !self.isShown else { return }
+                self.panel.orderOut(nil)
+            }
+        }
+    }
+
+    /// Hangs the panel under the menu bar icon at `size`.
+    private func place(size: CGSize) {
+        guard size.width > 0, size.height > 0,
+              let button = item.button, let buttonWindow = button.window,
+              let screen = buttonWindow.screen ?? NSScreen.main else { return }
+        let icon = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        let frame = PanelPlacement.frame(size: size, statusItemFrame: icon, visibleFrame: screen.visibleFrame)
+        guard frame != panel.frame else { return }
+        panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
     }
 
     @objc private func statusItemClicked() { handle(.statusItem) }
 
     private func handle(_ event: PanelDismissal.Event) {
-        switch PanelDismissal.action(for: event, panelShown: popover.isShown) {
-        case .open: showPopover()
-        case .close: popover.performClose(nil)
+        switch PanelDismissal.action(for: event, panelShown: isShown) {
+        case .open: showPanel()
+        case .close: closePanel()
         case .none: break
         }
     }
@@ -114,19 +153,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         return .otherWindow
     }
 
-    private var panelWindow: NSWindow? { popover.contentViewController?.view.window }
+    private var panelWindow: NSWindow? { panel }
 
     private func removeMonitors() {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         if let deactivationObserver { NotificationCenter.default.removeObserver(deactivationObserver) }
         deactivationObserver = nil
-    }
-
-    func popoverDidClose(_ notification: Notification) {
-        removeMonitors()
-        item.button?.highlight(false)
-        model.popoverClosed()
     }
 
     /// Re-renders the menu bar title whenever the state it reads changes.

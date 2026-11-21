@@ -79,3 +79,35 @@ import Testing
         #expect(PanelDismissal.action(for: .statusItemArea, panelShown: true) == .none)
     }
 }
+
+@Suite struct PanelPlacementTests {
+    let screen = CGRect(x: 0, y: 0, width: 1512, height: 944)   // visible frame, below the menu bar
+    let size = CGSize(width: 320, height: 600)
+
+    @Test func centredUnderTheIconWithAGap() {
+        let icon = CGRect(x: 1000, y: 945, width: 40, height: 37)
+        let frame = PanelPlacement.frame(size: size, statusItemFrame: icon, visibleFrame: screen)
+        #expect(frame.midX == icon.midX)
+        #expect(frame.maxY == icon.minY - PanelPlacement.gap)
+        #expect(frame.size == size)
+    }
+
+    @Test func keptOnScreenNearTheRightEdge() {
+        let icon = CGRect(x: 1480, y: 945, width: 30, height: 37)
+        let frame = PanelPlacement.frame(size: size, statusItemFrame: icon, visibleFrame: screen)
+        #expect(frame.maxX == screen.maxX - PanelPlacement.margin)
+    }
+
+    @Test func keptOnScreenNearTheLeftEdge() {
+        let icon = CGRect(x: 10, y: 945, width: 30, height: 37)
+        let frame = PanelPlacement.frame(size: size, statusItemFrame: icon, visibleFrame: screen)
+        #expect(frame.minX == screen.minX + PanelPlacement.margin)
+    }
+
+    @Test func tallerThanTheScreenIsCappedAtTheBottomMargin() {
+        let icon = CGRect(x: 1000, y: 945, width: 40, height: 37)
+        let frame = PanelPlacement.frame(size: CGSize(width: 320, height: 2000), statusItemFrame: icon, visibleFrame: screen)
+        #expect(frame.minY == screen.minY + PanelPlacement.margin)
+        #expect(frame.maxY == icon.minY - PanelPlacement.gap)
+    }
+}

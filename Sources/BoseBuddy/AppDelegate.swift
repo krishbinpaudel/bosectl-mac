@@ -73,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         onboardingWindow?.close()
         onboardingWindow = nil
         model.coordinator.start()
-        statusItem?.showPopover()
+        statusItem?.showPanel()
     }
 
     private static func openBluetoothSettings() {
