@@ -1,4 +1,5 @@
 import BoseKit
+import CoreGraphics
 import Testing
 @testable import BoseBuddyCore
 
@@ -56,5 +57,25 @@ import Testing
     @Test func nothingHappensWhileClosed() {
         #expect(PanelDismissal.action(for: .otherApp, panelShown: false) == .none)
         #expect(PanelDismissal.action(for: .escapeKey, panelShown: false) == .none)
+    }
+}
+
+/// macOS 26 reports a click on BoseBuddy's own menu bar item to the
+/// other-apps monitor too (log 2026-11-21): mouse-down closed the panel and
+/// the item's mouse-up action reopened it.
+@Suite struct PanelGlobalClickTests {
+    let item = CGRect(x: 1200, y: 1050, width: 60, height: 30)
+
+    @Test func clickOnOwnMenuBarItemIsNotAClickElsewhere() {
+        #expect(PanelDismissal.globalClick(at: CGPoint(x: 1230, y: 1065), statusItemFrame: item) == .statusItemArea)
+    }
+
+    @Test func clickAnywhereElseIsAnotherApp() {
+        #expect(PanelDismissal.globalClick(at: CGPoint(x: 400, y: 300), statusItemFrame: item) == .otherApp)
+        #expect(PanelDismissal.globalClick(at: CGPoint(x: 400, y: 300), statusItemFrame: nil) == .otherApp)
+    }
+
+    @Test func statusItemAreaLeavesThePanelToTheItemsAction() {
+        #expect(PanelDismissal.action(for: .statusItemArea, panelShown: true) == .none)
     }
 }

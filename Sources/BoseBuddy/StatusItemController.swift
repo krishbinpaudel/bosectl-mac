@@ -62,8 +62,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // Clicks in other apps, on the desktop and on other menu bar items.
         if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: {
             [weak self] _ in
+            // Read the location now: by the time the hop runs the pointer may have moved.
+            let location = NSEvent.mouseLocation
             // Hop explicitly rather than assume which thread AppKit uses.
-            Task { @MainActor in self?.handle(.otherApp) }
+            Task { @MainActor in
+                guard let self else { return }
+                self.handle(PanelDismissal.globalClick(at: location, statusItemFrame: self.item.button?.window?.frame))
+            }
         }) {
             monitors.append(global)
         }
