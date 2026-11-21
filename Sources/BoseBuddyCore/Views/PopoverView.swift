@@ -56,10 +56,10 @@ public struct PopoverView: View {
         VStack(spacing: 0) {
             if let snapshot = model.snapshot, model.coordinator.session != nil {
                 connected(snapshot)
-                    .transition(.opacity)
+                    .fadeIn()
             } else {
                 ConnectPrompt(model: model)
-                    .transition(.opacity)
+                    .fadeIn()
             }
             if model.preferences.showCommandTip {
                 SectionDivider()
@@ -67,8 +67,6 @@ public struct PopoverView: View {
             }
         }
         .padding(.bottom, 6)
-        .animation(.smooth(duration: 0.3), value: model.snapshot?.activeFeatures)
-        .animation(.smooth(duration: 0.3), value: model.coordinator.session == nil)
     }
 
     @ViewBuilder
@@ -139,7 +137,7 @@ struct CommandTip: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button {
-                withAnimation { preferences.showCommandTip = false }
+                preferences.showCommandTip = false
             } label: {
                 Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
             }

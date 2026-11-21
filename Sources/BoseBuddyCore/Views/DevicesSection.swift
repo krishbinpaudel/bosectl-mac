@@ -38,7 +38,7 @@ struct DevicesSection: View {
                 } else {
                     ForEach(visible.shown) { peer in
                         PeerRow(model: model, snapshot: snapshot, peer: peer)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            .fadeIn()
                     }
                     DisconnectedToggle(preferences: model.preferences, hiddenCount: visible.hiddenCount)
                 }
@@ -62,13 +62,12 @@ struct DisconnectedToggle: View {
     var body: some View {
         if showing || hiddenCount > 0 {
             Button {
-                withAnimation(.smooth(duration: 0.25)) { preferences.showDisconnectedDevices.toggle() }
+                preferences.showDisconnectedDevices.toggle()
             } label: {
                 HStack(spacing: 6) {
                     Text(showing ? "Hide Disconnected Devices" : "Show \(hiddenCount) Disconnected")
-                    Image(systemName: "chevron.down")
+                    Image(systemName: showing ? "chevron.up" : "chevron.down")
                         .font(.caption2.weight(.semibold))
-                        .rotationEffect(.degrees(showing ? 180 : 0))
                     Spacer()
                 }
                 .font(.caption)

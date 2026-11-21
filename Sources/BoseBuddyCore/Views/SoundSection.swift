@@ -17,17 +17,17 @@ struct SoundSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button {
-                withAnimation(.smooth(duration: 0.25)) { expanded.toggle() }
+                expanded.toggle()
             } label: {
                 HStack {
                     Text(hasControls ? "Sound & Controls" : "Sound").font(.subheadline.weight(.semibold))
                     Spacer()
                     if eqBusy { ProgressView().controlSize(.mini) }
                     if !expanded { Text(summary).font(.caption).foregroundStyle(.secondary) }
-                    Image(systemName: "chevron.right")
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .frame(width: 12)
                 }
                 .contentShape(Rectangle())
             }
@@ -74,7 +74,7 @@ struct SoundSection: View {
                             .padding(.top, 4)
                     }
                 }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .fadeIn()
             }
         }
         .padding(.horizontal, Panel.inset)

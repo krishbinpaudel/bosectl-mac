@@ -71,8 +71,28 @@ struct HoverHighlight: ViewModifier {
     }
 }
 
+/// Fades content in when it appears, without moving it.
+///
+/// The popover resizes to its content in one step; animating the layout
+/// (sliding rows) runs behind the window's resize, so content lags behind
+/// the frame and gets clipped when shrinking. Anything that changes the
+/// panel's height therefore changes instantly and only fades in.
+struct FadeIn: ViewModifier {
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .onAppear { withAnimation(.easeOut(duration: 0.18)) { shown = true } }
+    }
+}
+
 extension View {
     func hoverHighlight() -> some View { modifier(HoverHighlight()) }
+
+    /// See `FadeIn`.
+    func fadeIn() -> some View { modifier(FadeIn()) }
 
     /// A content group on its own glass surface, for windows (not the popover,
     /// which is already glass).
