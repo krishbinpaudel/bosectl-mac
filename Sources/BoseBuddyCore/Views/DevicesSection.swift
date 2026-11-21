@@ -24,6 +24,11 @@ struct DevicesSection: View {
                 .help("Audio connections in use")
         } content: {
             VStack(spacing: 2) {
+                // First: it decides how many of the devices below can connect.
+                if let multipoint = snapshot[Multipoint.self] {
+                    MultipointRow(model: model, enabled: multipoint.enabled)
+                        .padding(.bottom, 4)
+                }
                 if let prompt = model.pendingSwitch {
                     SwitchPrompt(model: model, prompt: prompt)
                         .padding(.bottom, 6)
@@ -41,10 +46,6 @@ struct DevicesSection: View {
                             .fadeIn()
                     }
                     DisconnectedToggle(preferences: model.preferences, hiddenCount: visible.hiddenCount)
-                }
-                if let multipoint = snapshot[Multipoint.self] {
-                    MultipointRow(model: model, enabled: multipoint.enabled)
-                        .padding(.top, 4)
                 }
             }
             .padding(.horizontal, -8)
