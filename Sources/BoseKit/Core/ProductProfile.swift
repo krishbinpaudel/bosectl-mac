@@ -108,6 +108,7 @@ public enum ProductProfiles {
             .init(5, 1),                                // audio source
             .init(7, 4),                                // power
             .init(31, 1), .init(31, 3), .init(31, 6),   // audio modes
+            .init(31, 10),                              // live sound settings (immersive audio)
         ],
         eqBandNames: standardEQBandNames,
         defaultModeNames: standardModeNames,

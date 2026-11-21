@@ -11,6 +11,7 @@ public enum PendingAction: Hashable, Sendable {
     case eq(band: Int)
     case sidetone
     case multipoint
+    case immersive
     case pairing
     case peer(BluetoothAddress)
     case macAudio
@@ -114,6 +115,18 @@ public final class AppModel {
             try await session.perform(NoiseModes.self) { feature, context, state throws(TransportError) in
                 try await feature.select(index, in: state, context: context)
             }
+            // Each mode carries its own Immersive Audio preset.
+            await session.refresh([ImmersiveAudio.id])
+        }
+    }
+
+    public func setImmersiveAudio(_ setting: ImmersiveAudio.Setting) async {
+        await run(.immersive) { session in
+            try await session.perform(ImmersiveAudio.self) { feature, context, _ throws(TransportError) in
+                try await feature.set(setting, context: context)
+            }
+            // The live settings may no longer match the saved mode.
+            await session.refresh([NoiseModes.id])
         }
     }
 

@@ -23,6 +23,23 @@ struct SetNoiseCancellingIntent: AppIntent {
     }
 }
 
+struct SetImmersiveAudioIntent: AppIntent {
+    static let title: LocalizedStringResource = "Set Immersive Audio"
+    static let description = IntentDescription("Sets Bose Immersive Audio to off, still (fixed in the room) or motion (follows your head).")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Immersive Audio") var setting: ImmersiveSetting
+    @Dependency private var model: AppModel
+
+    static var parameterSummary: some ParameterSummary { Summary("Set Immersive Audio to \(\.$setting)") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        try await model.setImmersiveAudioCommand(setting.setting)
+        return .result(dialog: "Immersive Audio is \(setting.rawValue).")
+    }
+}
+
 struct SetNoiseModeIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Noise Mode"
     static let description = IntentDescription("Switches the headphones to one of their noise-control modes.")
@@ -130,6 +147,16 @@ struct BoseBuddyShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Noise Mode",
             systemImageName: "waveform"
+        )
+        AppShortcut(
+            intent: SetImmersiveAudioIntent(),
+            phrases: [
+                "Set \(.applicationName) immersive audio \(\.$setting)",
+                "Set \(.applicationName) spatial audio \(\.$setting)",
+                "Turn \(.applicationName) immersive audio \(\.$setting)",
+            ],
+            shortTitle: "Immersive Audio",
+            systemImageName: "person.spatialaudio.fill"
         )
         AppShortcut(
             intent: ConnectDeviceIntent(),

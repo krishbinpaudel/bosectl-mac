@@ -6,6 +6,7 @@ import Synchronization
 /// `--snapshot`. Writes change state, so the UI can be exercised end to end.
 public enum PreviewFixtures {
     public static let qcIdentity = ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x4075)
+    public static let qc2Identity = ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x4083)
 
     public static let thisMac = BluetoothAddress(string: "50:ED:3C:07:78:DE")!
     public static let iPhone = BluetoothAddress(string: "04:2E:C1:4E:77:3D")!
@@ -26,6 +27,7 @@ public enum PreviewFixtures {
         public var charging = false
         public var modes: [(index: UInt8, name: String, cnc: UInt8)] = [(0, "Quiet", 0), (1, "Aware", 10)]
         public var currentMode: UInt8 = 0
+        public var immersive: UInt8 = 0
         public var eq: [Int8] = [0, 0, 0]
         public var multipoint = true
         public var sidetone: UInt8 = 0
@@ -71,9 +73,16 @@ public enum PreviewFixtures {
                     return .status(.init(31, 6), record)
                 } + [BMAPPacket(address: .init(31, 1), op: .result)]
             },
+            .init(31, 10): { packet in
+                if packet.op == .setGet, packet.payload.count >= 3 {
+                    // Like the device: live settings changed, so no saved mode matches.
+                    model.update { $0.immersive = packet.payload[2]; $0.currentMode = 0xFF }
+                }
+                return [.status(.init(31, 10), [0x0a, 0, model.read(\.immersive), 0, 1])]
+            },
             .init(31, 3): { packet in
                 if packet.op == .start, let index = packet.payload.first {
-                    model.update { $0.currentMode = index }
+                    model.update { $0.currentMode = index; $0.immersive = 0 }
                     return [BMAPPacket(address: .init(31, 3), op: .result)]
                 }
                 return [.status(.init(31, 3), [model.read(\.currentMode)])]

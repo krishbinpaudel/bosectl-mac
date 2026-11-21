@@ -242,6 +242,27 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(coordinator.lastLinkLoss == nil)
     }
 
+    @Test func immersiveChangeRereadsCurrentMode() async {
+        let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.setImmersiveAudio(.motion)
+        #expect(await eventually { model.snapshot?[ImmersiveAudio.self]?.setting == .motion })
+        // Live settings no longer match a saved mode.
+        #expect(await eventually { model.snapshot?[NoiseModes.self]?.current == nil })
+    }
+
+    @Test func modeChangeRereadsImmersiveAudio() async {
+        let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.setImmersiveAudio(.still)
+        await model.selectMode(1)
+        #expect(await eventually { model.snapshot?[ImmersiveAudio.self]?.setting == .off })
+    }
+
     @Test func diagnosticsIncludeIdentityAndCapabilities() async {
         let env = FakeEnvironment()
         let (model, coordinator) = makeApp(env)
@@ -362,6 +383,19 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
     @Test func unknownDeviceIsReported() async {
         let model = await readyApp()
         await #expect(throws: CommandError.unknownDevice("watch")) { try await model.connectDevice(named: "watch") }
+    }
+
+    @Test func immersiveCommandOnQC2() async throws {
+        let model = await readyApp(FakeEnvironment(identity: PreviewFixtures.qc2Identity))
+        try await model.setImmersiveAudioCommand(.motion)
+        #expect(await eventually { model.snapshot?[ImmersiveAudio.self]?.setting == .motion })
+    }
+
+    @Test func immersiveCommandUnavailableWithoutFeature() async {
+        let model = await readyApp()   // 0x4075: not seeded
+        await #expect(throws: CommandError.unavailable("Immersive Audio")) {
+            try await model.setImmersiveAudioCommand(.still)
+        }
     }
 
     @Test func batteryStatusDescribesLevel() async throws {

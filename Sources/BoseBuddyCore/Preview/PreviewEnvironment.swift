@@ -22,7 +22,7 @@ public final class PreviewHeadphoneEnvironment: HeadphoneEnvironment {
 
     public func pairedHeadphones() async -> [PairedHeadphones] {
         [PairedHeadphones(address: Self.headphonesAddress, name: "Bose QC Headphones",
-                          connected: connected, identity: PreviewFixtures.qcIdentity)]
+                          connected: connected, identity: PreviewFixtures.qc2Identity)]
     }
 
     public func audioAvailable(for address: BluetoothAddress?) -> Bool { connected && audio.withLock { $0 } }

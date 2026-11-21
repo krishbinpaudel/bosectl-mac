@@ -12,7 +12,12 @@ struct ModesSection: View {
 
     var body: some View {
         PanelSection("Noise Control") {
-            if busy { ProgressView().controlSize(.mini) }
+            if busy {
+                ProgressView().controlSize(.mini)
+            } else if state?.current == nil, state?.modes.isEmpty == false {
+                // Live settings changed (e.g. Immersive Audio) so no saved mode matches.
+                Text("Custom").font(.caption).foregroundStyle(.secondary)
+            }
         } content: {
             if let state {
                 GlassEffectContainer(spacing: 10) {
@@ -25,6 +30,44 @@ struct ModesSection: View {
                     }
                 }
             }
+            if let immersive = snapshot[ImmersiveAudio.self] {
+                ImmersiveAudioRow(model: model, setting: immersive.setting)
+                    .padding(.top, 4)
+            }
+        }
+    }
+}
+
+/// Bose Immersive Audio: off, fixed in the room, or following your head.
+struct ImmersiveAudioRow: View {
+    let model: AppModel
+    let setting: ImmersiveAudio.Setting
+
+    private static let labels: [(setting: ImmersiveAudio.Setting, title: String)] = [
+        (.off, "Off"), (.still, "Still"), (.motion, "Motion"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Immersive Audio")
+                Spacer(minLength: 8)
+                if model.pending.contains(.immersive) {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Text("Spatial sound").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Picker("Immersive Audio", selection: Binding(
+                get: { setting },
+                set: { value in Task { await model.setImmersiveAudio(value) } }
+            )) {
+                ForEach(Self.labels, id: \.setting) { Text($0.title).tag($0.setting) }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(maxWidth: .infinity)
+            .disabled(model.pending.contains(.immersive))
         }
     }
 }

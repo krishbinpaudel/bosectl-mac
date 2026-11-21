@@ -35,7 +35,7 @@ import Testing
         let expected: Set<FunctionAddress> = [
             .init(0, 5), .init(1, 2), .init(1, 7), .init(1, 10), .init(1, 11), .init(2, 2),
             .init(4, 1), .init(4, 2), .init(4, 4), .init(4, 5), .init(4, 8), .init(5, 1),
-            .init(7, 4), .init(31, 1), .init(31, 3), .init(31, 6),
+            .init(7, 4), .init(31, 1), .init(31, 3), .init(31, 6), .init(31, 10),
         ]
         #expect(profile.seedCapabilities == expected)
         #expect(!profile.seedCapabilities.contains(.init(2, 3)))   // charging: unsupported on this model

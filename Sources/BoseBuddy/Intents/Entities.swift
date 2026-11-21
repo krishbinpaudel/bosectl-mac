@@ -77,6 +77,28 @@ struct DeviceQuery: EntityStringQuery {
     }
 }
 
+/// Immersive Audio settings, for "Set Bose immersive audio to motion".
+enum ImmersiveSetting: String, AppEnum {
+    case off
+    case still
+    case motion
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Immersive Audio"
+    static let caseDisplayRepresentations: [ImmersiveSetting: DisplayRepresentation] = [
+        .off: DisplayRepresentation(title: "Off", synonyms: ["disabled", "none"]),
+        .still: DisplayRepresentation(title: "Still", synonyms: ["fixed", "static", "room"]),
+        .motion: DisplayRepresentation(title: "Motion", synonyms: ["moving", "head tracking", "tracking", "on"]),
+    ]
+
+    var setting: ImmersiveAudio.Setting {
+        switch self {
+        case .off: .off
+        case .still: .still
+        case .motion: .motion
+        }
+    }
+}
+
 /// On / off, for phrases like "set Bose ANC off".
 enum SwitchState: String, AppEnum {
     case on

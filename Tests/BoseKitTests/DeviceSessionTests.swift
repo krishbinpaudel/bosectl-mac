@@ -73,7 +73,17 @@ actor SnapshotRecorder {
         #expect(snapshot[ProductInfo.self]?.firmware == "1.0.6-80+f5f219b")
         #expect(snapshot[PairingMode.self] == PairingMode.State(active: false))
         #expect(snapshot[Power.self] == Power.State())
-        #expect(snapshot.activeFeatures.count == FeatureRegistry.all.count)
+        // 0x4075 has no evidence for 31.10, so Immersive Audio isn't seeded.
+        #expect(snapshot.activeFeatures == Set(FeatureRegistry.all.map { $0.id }).subtracting([ImmersiveAudio.id]))
+    }
+
+    @Test func qc2ReachesReadyWithEveryFeature() async throws {
+        let (session, recorder) = await startSession(PreviewFixtures.qcHeadphones(), identity: PreviewFixtures.qc2Identity)
+        defer { withExtendedLifetime(session) {} }
+        let snapshot = try #require(await recorder.latest)
+        #expect(snapshot.profileName == "Bose QC 2 Headphones")
+        #expect(snapshot.activeFeatures == Set(FeatureRegistry.all.map { $0.id }))
+        #expect(snapshot[ImmersiveAudio.self] == ImmersiveAudio.State(setting: .off))
     }
 
     @Test func batteryAndModesPublishBeforePeers() async throws {

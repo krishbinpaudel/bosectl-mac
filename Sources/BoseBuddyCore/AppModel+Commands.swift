@@ -91,6 +91,13 @@ public extension AppModel {
         try throwIfFailed()
     }
 
+    func setImmersiveAudioCommand(_ setting: ImmersiveAudio.Setting) async throws(CommandError) {
+        guard let snapshot = readySnapshot else { throw .notConnected }
+        guard snapshot.has(ImmersiveAudio.self) else { throw .unavailable("Immersive Audio") }
+        await setImmersiveAudio(setting)
+        try throwIfFailed()
+    }
+
     func batteryStatus() throws(CommandError) -> BatteryStatus {
         guard let snapshot = readySnapshot else { throw .notConnected }
         guard let battery = snapshot[Battery.self] else { throw .unavailable("battery level") }
