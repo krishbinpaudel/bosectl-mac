@@ -6,7 +6,7 @@ APP="dist/BoseBuddy.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-SOURCES=$(find Sources -name '*.swift' | sort)
+SOURCES=$(find Legacy -name '*.swift' | sort)
 BIN="$APP/Contents/MacOS/BoseBuddy"
 
 build_arch() {
