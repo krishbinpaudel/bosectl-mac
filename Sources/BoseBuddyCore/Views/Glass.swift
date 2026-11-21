@@ -5,7 +5,7 @@ import SwiftUI
 /// controls themselves (glass on glass muddies the popover's own material).
 enum Panel {
     static let width: CGFloat = 320
-    static let maxHeight: CGFloat = 640
+    static let maxHeight: CGFloat = 760
     static let inset: CGFloat = 16
     static let rowCorner: CGFloat = 8
 }

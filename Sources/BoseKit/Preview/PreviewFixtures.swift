@@ -28,6 +28,7 @@ public enum PreviewFixtures {
         public var modes: [(index: UInt8, name: String, cnc: UInt8)] = [(0, "Quiet", 0), (1, "Aware", 10)]
         public var currentMode: UInt8 = 0
         public var immersive: UInt8 = 0
+        public var shortcutAction: UInt8 = 0x13
         public var eq: [Int8] = [0, 0, 0]
         public var multipoint = true
         public var sidetone: UInt8 = 0
@@ -72,6 +73,10 @@ public enum PreviewFixtures {
                     record[38] = mode.cnc
                     return .status(.init(31, 6), record)
                 } + [BMAPPacket(address: .init(31, 1), op: .result)]
+            },
+            .init(1, 9): { packet in
+                if packet.op == .setGet, packet.payload.count >= 3 { model.update { $0.shortcutAction = packet.payload[2] } }
+                return [.status(.init(1, 9), [0x80, 0x09, model.read(\.shortcutAction), 0x00, 0x09, 0x40, 0x02, 0, 0, 0, 0])]
             },
             .init(31, 10): { packet in
                 if packet.op == .setGet, packet.payload.count >= 3 {

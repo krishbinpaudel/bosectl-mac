@@ -99,6 +99,31 @@ enum ImmersiveSetting: String, AppEnum {
     }
 }
 
+/// Shortcut button actions, for "Set Bose shortcut to Spotify".
+enum ShortcutChoice: String, AppEnum {
+    case immersiveAudio
+    case voiceAssistant
+    case spotifyTap
+    case off
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Shortcut Action"
+    static let caseDisplayRepresentations: [ShortcutChoice: DisplayRepresentation] = [
+        .immersiveAudio: DisplayRepresentation(title: "Immersive Audio", synonyms: ["spatial audio", "immersive"]),
+        .voiceAssistant: DisplayRepresentation(title: "Voice Assistant", synonyms: ["siri", "assistant", "voice"]),
+        .spotifyTap: DisplayRepresentation(title: "Spotify Tap", synonyms: ["spotify"]),
+        .off: DisplayRepresentation(title: "Off", synonyms: ["nothing", "disabled", "none"]),
+    ]
+
+    var action: ShortcutButton.Action {
+        switch self {
+        case .immersiveAudio: .immersiveAudio
+        case .voiceAssistant: .voiceAssistant
+        case .spotifyTap: .spotifyTap
+        case .off: .off
+        }
+    }
+}
+
 /// On / off, for phrases like "set Bose ANC off".
 enum SwitchState: String, AppEnum {
     case on

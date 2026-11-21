@@ -35,4 +35,12 @@ import Testing
         #expect(PanelText.symbol(for: .init(index: 4, name: "Commute", cncLevel: 0)) == "waveform.slash")
         #expect(PanelText.symbol(for: .init(index: 5, name: "Street", cncLevel: 6)) == "ear.fill")
     }
+
+    @Test func shortcutActionTitles() {
+        #expect(PanelText.title(for: ShortcutButton.Action.immersiveAudio) == "Immersive Audio")
+        #expect(PanelText.title(for: ShortcutButton.Action.voiceAssistant) == "Voice Assistant")
+        #expect(PanelText.title(for: ShortcutButton.Action.spotifyTap) == "Spotify Tap")
+        #expect(PanelText.title(for: ShortcutButton.Action.off) == "Off")
+        #expect(PanelText.title(for: ShortcutButton.Action.other(0x22)) == "Other (0x22)")
+    }
 }

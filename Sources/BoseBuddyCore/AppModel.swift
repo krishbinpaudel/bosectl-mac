@@ -12,6 +12,7 @@ public enum PendingAction: Hashable, Sendable {
     case sidetone
     case multipoint
     case immersive
+    case shortcut
     case pairing
     case peer(BluetoothAddress)
     case macAudio
@@ -117,6 +118,14 @@ public final class AppModel {
             }
             // Each mode carries its own Immersive Audio preset.
             await session.refresh([ImmersiveAudio.id])
+        }
+    }
+
+    public func setShortcutAction(_ action: ShortcutButton.Action) async {
+        await run(.shortcut) { session in
+            try await session.perform(ShortcutButton.self) { feature, context, _ throws(TransportError) in
+                try await feature.set(action, context: context)
+            }
         }
     }
 

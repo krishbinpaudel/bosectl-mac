@@ -20,6 +20,16 @@ enum PanelText {
         return holdsAudio ? "Connected" : nil
     }
 
+    static func title(for action: ShortcutButton.Action) -> String {
+        switch action {
+        case .immersiveAudio: "Immersive Audio"
+        case .voiceAssistant: "Voice Assistant"
+        case .spotifyTap: "Spotify Tap"
+        case .off: "Off"
+        case .other(let raw): "Other (0x\(String(raw, radix: 16, uppercase: true)))"
+        }
+    }
+
     /// SF Symbol for a mode: the built-in names first, then by how much the
     /// mode cancels (full cancellation = level 0).
     static func symbol(for mode: NoiseModes.Mode) -> String {
@@ -30,5 +40,12 @@ enum PanelText {
         case "cinema": "film.fill"
         default: mode.cncLevel == 0 ? "waveform.slash" : "ear.fill"
         }
+    }
+}
+
+/// Public access to panel wording for other targets (App Intents dialogs).
+public enum PanelTitles {
+    public static func shortcut(_ action: ShortcutButton.Action) -> String {
+        PanelText.title(for: action)
     }
 }

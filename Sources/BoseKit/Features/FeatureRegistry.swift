@@ -9,6 +9,7 @@ public enum FeatureRegistry {
         ImmersiveAudio.self,
         Equalizer.self,
         Sidetone.self,
+        ShortcutButton.self,
         Multipoint.self,
         PairedDevices.self,
         PairingMode.self,

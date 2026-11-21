@@ -98,6 +98,13 @@ public extension AppModel {
         try throwIfFailed()
     }
 
+    func setShortcutCommand(_ action: ShortcutButton.Action) async throws(CommandError) {
+        guard let snapshot = readySnapshot else { throw .notConnected }
+        guard snapshot.has(ShortcutButton.self) else { throw .unavailable("the Shortcut button") }
+        await setShortcutAction(action)
+        try throwIfFailed()
+    }
+
     func batteryStatus() throws(CommandError) -> BatteryStatus {
         guard let snapshot = readySnapshot else { throw .notConnected }
         guard let battery = snapshot[Battery.self] else { throw .unavailable("battery level") }

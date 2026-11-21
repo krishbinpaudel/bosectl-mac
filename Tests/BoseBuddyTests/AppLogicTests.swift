@@ -398,6 +398,19 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         }
     }
 
+    @Test func shortcutCommandOnQC2() async throws {
+        let model = await readyApp(FakeEnvironment(identity: PreviewFixtures.qc2Identity))
+        try await model.setShortcutCommand(.spotifyTap)
+        #expect(await eventually { model.snapshot?[ShortcutButton.self]?.action == .spotifyTap })
+    }
+
+    @Test func shortcutCommandUnavailableWithoutFeature() async {
+        let model = await readyApp()   // 0x4075: not seeded
+        await #expect(throws: CommandError.unavailable("the Shortcut button")) {
+            try await model.setShortcutCommand(.off)
+        }
+    }
+
     @Test func batteryStatusDescribesLevel() async throws {
         let model = await readyApp()
         let status = try model.batteryStatus()

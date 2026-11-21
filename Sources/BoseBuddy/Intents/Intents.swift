@@ -40,6 +40,23 @@ struct SetImmersiveAudioIntent: AppIntent {
     }
 }
 
+struct SetShortcutButtonIntent: AppIntent {
+    static let title: LocalizedStringResource = "Set Shortcut Button"
+    static let description = IntentDescription("Chooses what the headphones' Shortcut button does when pressed and held.")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Action") var choice: ShortcutChoice
+    @Dependency private var model: AppModel
+
+    static var parameterSummary: some ParameterSummary { Summary("Set the Shortcut button to \(\.$choice)") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        try await model.setShortcutCommand(choice.action)
+        return .result(dialog: "The Shortcut button now does \(PanelTitles.shortcut(choice.action)).")
+    }
+}
+
 struct SetNoiseModeIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Noise Mode"
     static let description = IntentDescription("Switches the headphones to one of their noise-control modes.")
@@ -157,6 +174,15 @@ struct BoseBuddyShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Immersive Audio",
             systemImageName: "person.spatialaudio.fill"
+        )
+        AppShortcut(
+            intent: SetShortcutButtonIntent(),
+            phrases: [
+                "Set \(.applicationName) shortcut to \(\.$choice)",
+                "Set \(.applicationName) shortcut button to \(\.$choice)",
+            ],
+            shortTitle: "Shortcut Button",
+            systemImageName: "hand.tap"
         )
         AppShortcut(
             intent: ConnectDeviceIntent(),
