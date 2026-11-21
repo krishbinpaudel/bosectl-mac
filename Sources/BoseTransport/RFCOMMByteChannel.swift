@@ -58,9 +58,9 @@ public final class RFCOMMByteChannel: NSObject, ByteChannel, IOBluetoothRFCOMMCh
                                       @unchecked Sendable {
     /// Per-channel open attempt limit.
     static let attemptTimeout: Duration = .milliseconds(2500)
-    /// Pause before going through the channel list a second time. The
-    /// headphones accept one control channel at a time and refuse a new one
-    /// for a moment after the previous one closes (seen on 0x4083).
+    /// Pause between passes through the channel list. The headphones accept
+    /// one control channel at a time and refuse a new one for a moment (up to
+    /// a couple of seconds) after the previous one closes (seen on 0x4083).
     static let releasePause: Duration = .seconds(1)
     /// Serial Port Profile service class.
     static let serialPortUUID: UInt16 = 0x1101
@@ -135,20 +135,18 @@ public final class RFCOMMByteChannel: NSObject, ByteChannel, IOBluetoothRFCOMMCh
         if let advertised = Self.advertisedSerialPortChannel(on: device) { candidates.append(advertised) }
         for channel in preferredChannels where !candidates.contains(channel) { candidates.append(channel) }
 
-        attempt(candidates[...], all: candidates, retriesLeft: 1, device: device, deadline: deadline,
-                completion: completion)
+        attempt(candidates[...], all: candidates, device: device, deadline: deadline, completion: completion)
     }
 
-    private func attempt(_ candidates: ArraySlice<UInt8>, all: [UInt8], retriesLeft: Int,
+    private func attempt(_ candidates: ArraySlice<UInt8>, all: [UInt8],
                          device: IOBluetoothDevice, deadline: ContinuousClock.Instant,
                          completion: @escaping (Result<UInt8, TransportError>) -> Void) {
         guard let candidate = candidates.first, ContinuousClock.now < deadline else {
-            // Every channel refused: once, if time allows, wait for the
-            // previous channel's release and go through the list again.
-            if retriesLeft > 0, ContinuousClock.now + Self.releasePause < deadline {
+            // Every channel refused: while time allows, wait for the previous
+            // channel's release and go through the list again.
+            if ContinuousClock.now + Self.releasePause < deadline {
                 _ = io.schedule(after: Self.releasePause) { [weak self] in
-                    self?.attempt(all[...], all: all, retriesLeft: retriesLeft - 1, device: device,
-                                  deadline: deadline, completion: completion)
+                    self?.attempt(all[...], all: all, device: device, deadline: deadline, completion: completion)
                 }
                 return
             }
@@ -158,8 +156,7 @@ public final class RFCOMMByteChannel: NSObject, ByteChannel, IOBluetoothRFCOMMCh
         }
         let rest = candidates.dropFirst()
         let next = { [weak self] in
-            self?.attempt(rest, all: all, retriesLeft: retriesLeft, device: device, deadline: deadline,
-                          completion: completion)
+            self?.attempt(rest, all: all, device: device, deadline: deadline, completion: completion)
         }
 
         var opened: IOBluetoothRFCOMMChannel?

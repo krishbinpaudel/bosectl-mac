@@ -30,10 +30,66 @@ struct ModesSection: View {
                     }
                 }
             }
+            if let cancelling = snapshot[NoiseCancelling.self] {
+                NoiseCancellingRow(model: model, state: cancelling)
+                    .padding(.top, 4)
+            }
             if let immersive = snapshot[ImmersiveAudio.self] {
                 ImmersiveAudioRow(model: model, setting: immersive.setting)
                     .padding(.top, 4)
             }
+        }
+    }
+}
+
+/// Noise cancelling on/off and strength, from Less (the Aware end) to More.
+struct NoiseCancellingRow: View {
+    let model: AppModel
+    let state: NoiseCancelling.State
+    @State private var draft: SliderDraft
+
+    init(model: AppModel, state: NoiseCancelling.State) {
+        self.model = model
+        self.state = state
+        _draft = State(initialValue: SliderDraft(value: state.strength))
+    }
+
+    private var busy: Bool { model.pending.contains(.cancelling) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Noise Cancelling")
+                Spacer(minLength: 8)
+                if busy { ProgressView().controlSize(.mini) }
+                Toggle("Noise Cancelling", isOn: Binding(
+                    get: { state.enabled },
+                    set: { value in Task { await model.setNoiseCancellingEnabled(value) } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+            HStack(spacing: 8) {
+                Text("Less").font(.caption).foregroundStyle(.secondary)
+                Slider(value: Binding(get: { Double(draft.value) }, set: moved),
+                       in: 0...Double(NoiseCancelling.maxStrength)) { editing in
+                    if editing { draft.beginEditing() } else { draft.endEditing() }
+                }
+                .controlSize(.small)
+                .accessibilityLabel("Noise cancelling strength")
+                .accessibilityValue("\(draft.value) of \(NoiseCancelling.maxStrength)")
+                Text("More").font(.caption).foregroundStyle(.secondary)
+            }
+            .disabled(!state.enabled)
+            .opacity(state.enabled ? 1 : 0.4)
+        }
+        .onChange(of: state.strength) { _, value in draft.snapshotChanged(to: value) }
+    }
+
+    private func moved(_ value: Double) {
+        if let send = draft.userMoved(to: Int(value.rounded())) {
+            Task { await model.setNoiseCancellingStrength(send) }
         }
     }
 }

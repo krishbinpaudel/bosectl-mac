@@ -27,7 +27,8 @@ public enum PreviewFixtures {
         public var charging = false
         public var modes: [(index: UInt8, name: String, cnc: UInt8)] = [(0, "Quiet", 0), (1, "Aware", 10)]
         public var currentMode: UInt8 = 0
-        public var immersive: UInt8 = 0
+        /// 31.10: [level, 0, immersive, 0, cancelling on].
+        public var liveSettings: [UInt8] = [0x00, 0, 0, 0, 1]
         public var shortcutAction: UInt8 = 0x13
         public var eq: [Int8] = [0, 0, 0]
         public var multipoint = true
@@ -79,15 +80,19 @@ public enum PreviewFixtures {
                 return [.status(.init(1, 9), [0x80, 0x09, model.read(\.shortcutAction), 0x00, 0x09, 0x40, 0x02, 0, 0, 0, 0])]
             },
             .init(31, 10): { packet in
-                if packet.op == .setGet, packet.payload.count >= 3 {
+                if packet.op == .setGet, packet.payload.count >= 5 {
                     // Like the device: live settings changed, so no saved mode matches.
-                    model.update { $0.immersive = packet.payload[2]; $0.currentMode = 0xFF }
+                    model.update { $0.liveSettings = packet.payload; $0.currentMode = 0xFF }
                 }
-                return [.status(.init(31, 10), [0x0a, 0, model.read(\.immersive), 0, 1])]
+                return [.status(.init(31, 10), model.read(\.liveSettings))]
             },
             .init(31, 3): { packet in
                 if packet.op == .start, let index = packet.payload.first {
-                    model.update { $0.currentMode = index; $0.immersive = 0 }
+                    model.update { state in
+                        state.currentMode = index
+                        let preset = state.modes.first { $0.index == index }
+                        state.liveSettings = [preset?.cnc ?? 0, 0, 0, 0, 1]
+                    }
                     return [BMAPPacket(address: .init(31, 3), op: .result)]
                 }
                 return [.status(.init(31, 3), [model.read(\.currentMode)])]

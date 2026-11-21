@@ -122,13 +122,13 @@ struct ShortcutRow: View {
     }
 }
 
-/// Slider state for one EQ band, kept apart from the view so it can be tested.
+/// Slider state (an EQ band, the cancelling level), kept apart from the view so it can be tested.
 ///
 /// The thumb follows the user while dragging and the device otherwise. A
 /// value is sent whenever it differs from the last one sent (not from the
 /// snapshot, which lags behind a drag), so a drag that returns to its start
 /// still sends the final value.
-struct EQDraft: Equatable {
+struct SliderDraft: Equatable {
     private(set) var value: Int
     private(set) var isEditing = false
     private var lastSent: Int
@@ -162,12 +162,12 @@ struct EQDraft: Equatable {
 struct EQRow: View {
     let band: Equalizer.Band
     let commit: (Int) -> Void
-    @State private var draft: EQDraft
+    @State private var draft: SliderDraft
 
     init(band: Equalizer.Band, commit: @escaping (Int) -> Void) {
         self.band = band
         self.commit = commit
-        _draft = State(initialValue: EQDraft(value: band.value))
+        _draft = State(initialValue: SliderDraft(value: band.value))
     }
 
     var body: some View {

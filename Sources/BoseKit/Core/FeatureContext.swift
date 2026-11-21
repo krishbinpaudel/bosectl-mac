@@ -10,11 +10,27 @@ public struct FeatureContext: Sendable {
     public let capabilities: CapabilitySet
     public let hub: NotificationHub
     private let correlator: RequestCorrelator
+    private let writes = KeyedSerializer()
 
     public init(correlator: RequestCorrelator, capabilities: CapabilitySet, hub: NotificationHub) {
         self.correlator = correlator
         self.capabilities = capabilities
         self.hub = hub
+    }
+
+    /// Read-modify-write of a multi-field setting: reads `address`, applies
+    /// `change` to the payload and writes it back with setGet. Calls for the
+    /// same address run one at a time, so features sharing one setting (e.g.
+    /// 31.10: noise cancelling and Immersive Audio) can't undo each other.
+    public func modify(_ address: FunctionAddress,
+                       _ change: @escaping @Sendable ([UInt8]) throws(DecodeError) -> [UInt8])
+        async throws(TransportError) -> BMAPPacket {
+        try gate(address)
+        return try await writes.run(address) { () async throws(TransportError) -> BMAPPacket in
+            let current = try await self.get(address).payload
+            let updated = try decoding { () throws(DecodeError) in try change(current) }
+            return try await self.setGet(address, updated)
+        }
     }
 
     public func get(_ address: FunctionAddress, _ payload: [UInt8] = [],

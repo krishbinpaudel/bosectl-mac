@@ -41,12 +41,14 @@ public struct ImmersiveAudio: Feature {
 
     /// Changes only the immersive byte, keeping the rest of the live settings.
     public func set(_ setting: Setting, context: FeatureContext) async throws(TransportError) -> State {
-        var payload = try await context.get(Self.address).payload
-        guard payload.count > Self.settingOffset else {
-            throw .malformed(DecodeError(address: Self.address, offset: payload.count, reason: "settings too short"))
+        let reply = try await context.modify(Self.address) { payload throws(DecodeError) in
+            guard payload.count > Self.settingOffset else {
+                throw DecodeError(address: Self.address, offset: payload.count, reason: "settings too short")
+            }
+            var updated = payload
+            updated[Self.settingOffset] = setting.rawValue
+            return updated
         }
-        payload[Self.settingOffset] = setting.rawValue
-        let reply = try await context.setGet(Self.address, payload)
         return try decoding { () throws(DecodeError) in try Self.decode(reply) }
     }
 

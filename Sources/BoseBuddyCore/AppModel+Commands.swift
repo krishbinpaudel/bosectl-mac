@@ -59,13 +59,34 @@ public extension AppModel {
         return try await select(mode)
     }
 
+    /// Turns noise cancelling on or off: with the headphones' own switch when
+    /// they have one, otherwise by picking the quietest / most aware mode.
+    /// Returns a one-line summary for Siri and Spotlight.
     @discardableResult
-    func setNoiseCancellation(_ enabled: Bool) async throws(CommandError) -> NoiseModes.Mode {
+    func setNoiseCancellation(_ enabled: Bool) async throws(CommandError) -> String {
+        guard let snapshot = readySnapshot else { throw .notConnected }
+        if snapshot.has(NoiseCancelling.self) {
+            await setNoiseCancellingEnabled(enabled)
+            try throwIfFailed()
+            return "Noise cancelling is \(enabled ? "on" : "off")."
+        }
         let modes = try modesOrThrow()
         guard let mode = CommandResolver.ancMode(enabled: enabled, in: modes) else {
             throw .unavailable("switching noise cancelling \(enabled ? "on" : "off")")
         }
-        return try await select(mode)
+        let selected = try await select(mode)
+        return "Noise cancelling is \(enabled ? "on" : "off") — \(selected.name)."
+    }
+
+    /// Sets cancelling strength, 0 (least) … 10 (most).
+    func setNoiseCancellingStrengthCommand(_ strength: Int) async throws(CommandError) {
+        guard let snapshot = readySnapshot else { throw .notConnected }
+        guard snapshot.has(NoiseCancelling.self) else { throw .unavailable("adjustable noise cancelling") }
+        guard (0...NoiseCancelling.maxStrength).contains(strength) else {
+            throw .failed(.generic("Choose a level from 0 to \(NoiseCancelling.maxStrength)."))
+        }
+        await setNoiseCancellingStrength(strength)
+        try throwIfFailed()
     }
 
     @discardableResult

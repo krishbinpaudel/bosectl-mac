@@ -12,6 +12,7 @@ public enum PendingAction: Hashable, Sendable {
     case sidetone
     case multipoint
     case immersive
+    case cancelling
     case shortcut
     case pairing
     case peer(BluetoothAddress)
@@ -116,8 +117,26 @@ public final class AppModel {
             try await session.perform(NoiseModes.self) { feature, context, state throws(TransportError) in
                 try await feature.select(index, in: state, context: context)
             }
-            // Each mode carries its own Immersive Audio preset.
-            await session.refresh([ImmersiveAudio.id])
+            // Each mode carries its own cancelling level and Immersive Audio preset.
+            await session.refresh([NoiseCancelling.id, ImmersiveAudio.id])
+        }
+    }
+
+    public func setNoiseCancellingStrength(_ strength: Int) async {
+        await run(.cancelling) { session in
+            try await session.perform(NoiseCancelling.self) { feature, context, _ throws(TransportError) in
+                try await feature.set(strength: strength, context: context)
+            }
+            await session.refresh([NoiseModes.id])
+        }
+    }
+
+    public func setNoiseCancellingEnabled(_ enabled: Bool) async {
+        await run(.cancelling) { session in
+            try await session.perform(NoiseCancelling.self) { feature, context, _ throws(TransportError) in
+                try await feature.set(enabled: enabled, context: context)
+            }
+            await session.refresh([NoiseModes.id])
         }
     }
 

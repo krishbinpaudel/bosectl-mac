@@ -18,8 +18,25 @@ struct SetNoiseCancellingIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let mode = try await model.setNoiseCancellation(state.isOn)
-        return .result(dialog: "Noise cancelling is \(state.isOn ? "on" : "off") — \(mode.name).")
+        let summary = try await model.setNoiseCancellation(state.isOn)
+        return .result(dialog: "\(summary)")
+    }
+}
+
+struct SetNoiseCancellingLevelIntent: AppIntent {
+    static let title: LocalizedStringResource = "Set Noise Cancelling Level"
+    static let description = IntentDescription("Sets how strongly the headphones cancel noise, from 0 (least) to 10 (most).")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Level", inclusiveRange: (0, 10)) var level: Int
+    @Dependency private var model: AppModel
+
+    static var parameterSummary: some ParameterSummary { Summary("Set noise cancelling to \(\.$level)") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        try await model.setNoiseCancellingStrengthCommand(level)
+        return .result(dialog: "Noise cancelling is at \(level) of 10.")
     }
 }
 

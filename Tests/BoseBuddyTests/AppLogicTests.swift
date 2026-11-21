@@ -253,6 +253,17 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(await eventually { model.snapshot?[NoiseModes.self]?.current == nil })
     }
 
+    @Test func modeChangeRereadsNoiseCancelling() async {
+        let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.setNoiseCancellingStrength(4)
+        #expect(await eventually { model.snapshot?[NoiseCancelling.self]?.strength == 4 })
+        await model.selectMode(0)   // Quiet preset: strongest
+        #expect(await eventually { model.snapshot?[NoiseCancelling.self]?.strength == 10 })
+    }
+
     @Test func modeChangeRereadsImmersiveAudio() async {
         let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
         let (model, coordinator) = makeApp(env)
@@ -303,23 +314,23 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
     }
 }
 
-@Suite struct EQDraftTests {
+@Suite struct SliderDraftTests {
     @Test func dragBackToStartStillCommitsFinalValue() {
-        var draft = EQDraft(value: 0)
+        var draft = SliderDraft(value: 0)
         draft.beginEditing()
         #expect(draft.userMoved(to: 1) == 1)
         #expect(draft.userMoved(to: 0) == 0)
     }
 
     @Test func repeatedValueIsNotResent() {
-        var draft = EQDraft(value: 0)
+        var draft = SliderDraft(value: 0)
         draft.beginEditing()
         #expect(draft.userMoved(to: 2) == 2)
         #expect(draft.userMoved(to: 2) == nil)
     }
 
     @Test func snapshotDoesNotMoveThumbWhileDragging() {
-        var draft = EQDraft(value: 0)
+        var draft = SliderDraft(value: 0)
         draft.beginEditing()
         _ = draft.userMoved(to: 3)
         draft.snapshotChanged(to: 1)
@@ -330,7 +341,7 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
     }
 
     @Test func snapshotUpdatesThumbWhenIdle() {
-        var draft = EQDraft(value: 0)
+        var draft = SliderDraft(value: 0)
         draft.snapshotChanged(to: -4)
         #expect(draft.value == -4)
         #expect(draft.userMoved(to: -4) == nil)
@@ -345,11 +356,26 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         return model
     }
 
-    @Test func ancOffSelectsAware() async throws {
-        let model = await readyApp()
-        let mode = try await model.setNoiseCancellation(false)
-        #expect(mode.name == "Aware")
+    @Test func ancOffFallsBackToAwareModeWithoutASwitch() async throws {
+        let model = await readyApp()   // 0x4075: no on/off switch known
+        let summary = try await model.setNoiseCancellation(false)
+        #expect(summary == "Noise cancelling is off — Aware.")
         #expect(await eventually { model.snapshot?[NoiseModes.self]?.current == 1 })
+    }
+
+    @Test func ancOffUsesTheSwitchWhenAvailable() async throws {
+        let model = await readyApp(FakeEnvironment(identity: PreviewFixtures.qc2Identity))
+        let summary = try await model.setNoiseCancellation(false)
+        #expect(summary == "Noise cancelling is off.")
+        #expect(await eventually { model.snapshot?[NoiseCancelling.self]?.enabled == false })
+        #expect(await eventually { model.snapshot?[NoiseModes.self]?.current == nil })   // now custom
+    }
+
+    @Test func strengthCommand() async throws {
+        let model = await readyApp(FakeEnvironment(identity: PreviewFixtures.qc2Identity))
+        try await model.setNoiseCancellingStrengthCommand(7)
+        #expect(await eventually { model.snapshot?[NoiseCancelling.self]?.strength == 7 })
+        await #expect(throws: CommandError.self) { try await model.setNoiseCancellingStrengthCommand(11) }
     }
 
     @Test func modeByPhrase() async throws {

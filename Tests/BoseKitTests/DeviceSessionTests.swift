@@ -73,8 +73,8 @@ actor SnapshotRecorder {
         #expect(snapshot[ProductInfo.self]?.firmware == "1.0.6-80+f5f219b")
         #expect(snapshot[PairingMode.self] == PairingMode.State(active: false))
         #expect(snapshot[Power.self] == Power.State())
-        // 0x4075 has no evidence for 31.10 or 1.9, so those features aren't seeded.
-        #expect(snapshot.activeFeatures == Set(FeatureRegistry.all.map { $0.id }).subtracting([ImmersiveAudio.id, ShortcutButton.id]))
+        // 0x4075 has no evidence for 31.10 or 1.9, so the features on them aren't seeded.
+        #expect(snapshot.activeFeatures == Set(FeatureRegistry.all.map { $0.id }).subtracting([ImmersiveAudio.id, NoiseCancelling.id, ShortcutButton.id]))
     }
 
     @Test func qc2ReachesReadyWithEveryFeature() async throws {
