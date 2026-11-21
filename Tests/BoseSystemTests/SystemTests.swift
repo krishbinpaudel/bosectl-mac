@@ -25,6 +25,13 @@ private func scratchURL() -> URL {
         #expect(prefs.hasCompletedOnboarding == false)
         #expect(prefs.showUnnamedDevices == false)
         #expect(prefs.showCommandTip == true)
+        #expect(prefs.showDisconnectedDevices == false)
+    }
+
+    @Test func showDisconnectedDevicesPersists() {
+        let defaults = scratchDefaults()
+        Preferences(defaults: defaults).showDisconnectedDevices = true
+        #expect(Preferences(defaults: defaults).showDisconnectedDevices == true)
     }
 
     @Test func commandTipDismissalPersists() {

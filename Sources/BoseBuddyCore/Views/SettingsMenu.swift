@@ -26,6 +26,7 @@ struct SettingsMenu: View {
                 set: { model.setShowBatteryInMenuBar($0) }
             ))
             Toggle("Ask Which Device to Disconnect", isOn: $preferences.confirmBeforeSwitch)
+            Toggle("Show Disconnected Devices", isOn: $preferences.showDisconnectedDevices)
             Toggle("Show Unnamed Devices", isOn: $preferences.showUnnamedDevices)
             Toggle("Show Spotlight Tip", isOn: $preferences.showCommandTip)
             Toggle("Launch at Login", isOn: Binding(

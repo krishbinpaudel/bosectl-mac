@@ -20,6 +20,16 @@ enum PanelText {
         return holdsAudio ? "Connected" : nil
     }
 
+    /// The device rows to list. This Mac and connected devices always show;
+    /// disconnected ones only on request (and unnamed ones only with their
+    /// own setting). `hiddenCount` is how many the first rule hid.
+    static func visiblePeers(_ peers: [Peer], showDisconnected: Bool,
+                             showUnnamed: Bool) -> (shown: [Peer], hiddenCount: Int) {
+        let eligible = peers.filter { $0.isLocal || $0.connected || showUnnamed || !$0.isUnnamed }
+        let shown = eligible.filter { $0.isLocal || $0.connected || showDisconnected }
+        return (shown, eligible.count - shown.count)
+    }
+
     /// What clicking a device row does, shown while the pointer is over it.
     static func rowAction(for peer: Peer, holdsAudio: Bool) -> String {
         if holdsAudio { return "Disconnect" }

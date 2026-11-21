@@ -68,15 +68,6 @@ struct NoiseCancellingRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Noise Cancelling")
-                if state.enabled {
-                    Text("\(draft.value)")
-                        .font(.callout.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.numericText(value: Double(draft.value)))
-                        .animation(.snappy, value: draft.value)
-                        .accessibilityHidden(true)
-                }
                 Spacer(minLength: 8)
                 if busy { ProgressView().controlSize(.mini) }
                 Toggle("Noise Cancelling", isOn: Binding(
@@ -87,13 +78,12 @@ struct NoiseCancellingRow: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
             }
-            HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Less").font(.caption).foregroundStyle(.secondary)
-                Slider(value: Binding(get: { Double(draft.value) }, set: moved),
-                       in: 0...Double(NoiseCancelling.maxStrength)) { editing in
+                SteppedSlider(value: draft.value, range: 0...NoiseCancelling.maxStrength,
+                              onChange: moved) { editing in
                     if editing { draft.beginEditing() } else { draft.endEditing() }
                 }
-                .controlSize(.small)
                 .accessibilityLabel("Noise cancelling strength")
                 .accessibilityValue("\(draft.value) of \(NoiseCancelling.maxStrength)")
                 Text("More").font(.caption).foregroundStyle(.secondary)
@@ -104,8 +94,8 @@ struct NoiseCancellingRow: View {
         .onChange(of: state.strength) { _, value in draft.snapshotChanged(to: value) }
     }
 
-    private func moved(_ value: Double) {
-        if let send = draft.userMoved(to: Int(value.rounded())) {
+    private func moved(_ value: Int) {
+        if let send = draft.userMoved(to: value) {
             Task { await model.setNoiseCancellingStrength(send) }
         }
     }

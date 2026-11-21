@@ -1,4 +1,5 @@
 import BoseKit
+import BoseSystem
 import SwiftUI
 
 /// Paired devices as Control Center Bluetooth rows: a filled disc means the
@@ -10,8 +11,9 @@ struct DevicesSection: View {
 
     private var peers: [Peer] { snapshot[PairedDevices.self]?.peers ?? [] }
 
-    private var visiblePeers: [Peer] {
-        peers.filter { model.preferences.showUnnamedDevices || $0.isLocal || $0.connected || !$0.isUnnamed }
+    private var visible: (shown: [Peer], hiddenCount: Int) {
+        PanelText.visiblePeers(peers, showDisconnected: model.preferences.showDisconnectedDevices,
+                               showUnnamed: model.preferences.showUnnamedDevices)
     }
 
     var body: some View {
@@ -31,14 +33,14 @@ struct DevicesSection: View {
                         ProgressView().controlSize(.mini)
                         Text("Reading paired devices…").font(.callout).foregroundStyle(.secondary)
                     }
-                } else if visiblePeers.isEmpty {
-                    Footnote(peers.isEmpty
-                             ? "No devices are paired with the headphones."
-                             : "Only unnamed devices are paired. Show them from the settings menu.")
+                } else if peers.isEmpty {
+                    Footnote("No devices are paired with the headphones.")
                 } else {
-                    ForEach(visiblePeers) { peer in
+                    ForEach(visible.shown) { peer in
                         PeerRow(model: model, snapshot: snapshot, peer: peer)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
+                    DisconnectedToggle(preferences: model.preferences, hiddenCount: visible.hiddenCount)
                 }
                 if let multipoint = snapshot[Multipoint.self] {
                     MultipointRow(model: model, enabled: multipoint.enabled)
@@ -46,6 +48,37 @@ struct DevicesSection: View {
                 }
             }
             .padding(.horizontal, -8)
+        }
+    }
+}
+
+/// Reveals or hides devices that are paired but not connected.
+struct DisconnectedToggle: View {
+    let preferences: Preferences
+    let hiddenCount: Int
+
+    private var showing: Bool { preferences.showDisconnectedDevices }
+
+    var body: some View {
+        if showing || hiddenCount > 0 {
+            Button {
+                withAnimation(.smooth(duration: 0.25)) { preferences.showDisconnectedDevices.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(showing ? "Hide Disconnected Devices" : "Show \(hiddenCount) Disconnected")
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .rotationEffect(.degrees(showing ? 180 : 0))
+                    Spacer()
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .hoverHighlight()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(showing ? "Hide disconnected devices" : "Show \(hiddenCount) disconnected devices")
         }
     }
 }

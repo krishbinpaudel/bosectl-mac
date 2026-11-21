@@ -15,6 +15,30 @@ import Testing
         #expect(PanelText.subtitle(attached: false, playing: nil, connectedCount: 0) == "Not Connected")
     }
 
+    @Test func disconnectedDevicesAreHiddenByDefault() {
+        let list = PanelText.visiblePeers([mac, phone, pad], showDisconnected: false, showUnnamed: false)
+        #expect(list.shown == [mac, phone])
+        #expect(list.hiddenCount == 1)
+    }
+
+    @Test func disconnectedDevicesShowWhenAsked() {
+        let list = PanelText.visiblePeers([mac, phone, pad], showDisconnected: true, showUnnamed: false)
+        #expect(list.shown == [mac, phone, pad])
+        #expect(list.hiddenCount == 0)
+    }
+
+    @Test func thisMacStaysVisibleWithoutAudio() {
+        let idleMac = Peer(address: mac.address, name: mac.name, connected: false, isLocal: true, isBoseProduct: false)
+        #expect(PanelText.visiblePeers([idleMac], showDisconnected: false, showUnnamed: false).shown == [idleMac])
+    }
+
+    @Test func unnamedDisconnectedDevicesNeedTheirOwnSetting() {
+        let unnamed = Peer(address: BluetoothAddress(string: "11:22:33:44:55:66")!, name: nil, connected: false,
+                           isLocal: false, isBoseProduct: false)
+        #expect(PanelText.visiblePeers([unnamed], showDisconnected: true, showUnnamed: false).shown.isEmpty)
+        #expect(PanelText.visiblePeers([unnamed], showDisconnected: true, showUnnamed: true).shown == [unnamed])
+    }
+
     @Test func rowActionSaysWhatAClickDoes() {
         #expect(PanelText.rowAction(for: phone, holdsAudio: false) == "Connect")
         #expect(PanelText.rowAction(for: phone, holdsAudio: true) == "Disconnect")

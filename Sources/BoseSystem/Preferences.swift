@@ -12,6 +12,7 @@ public final class Preferences {
         static let showUnnamedDevices = "showUnnamedDevices"
         static let showCommandTip = "showCommandTip"
         static let preferredHeadphones = "preferredHeadphones"
+        static let showDisconnectedDevices = "showDisconnectedDevices"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -38,6 +39,11 @@ public final class Preferences {
         didSet { defaults.set(showCommandTip, forKey: Key.showCommandTip) }
     }
 
+    /// List paired devices that aren't connected to the headphones.
+    public var showDisconnectedDevices: Bool {
+        didSet { defaults.set(showDisconnectedDevices, forKey: Key.showDisconnectedDevices) }
+    }
+
     /// Address of the headphones the user last chose, when several Bose
     /// headphones are paired. Automatic attach prefers them when connected.
     public var preferredHeadphones: String? {
@@ -51,6 +57,7 @@ public final class Preferences {
         hasCompletedOnboarding = defaults.object(forKey: Key.hasCompletedOnboarding) as? Bool ?? false
         showUnnamedDevices = defaults.object(forKey: Key.showUnnamedDevices) as? Bool ?? false
         showCommandTip = defaults.object(forKey: Key.showCommandTip) as? Bool ?? true
+        showDisconnectedDevices = defaults.object(forKey: Key.showDisconnectedDevices) as? Bool ?? false
         preferredHeadphones = defaults.string(forKey: Key.preferredHeadphones)
     }
 }
