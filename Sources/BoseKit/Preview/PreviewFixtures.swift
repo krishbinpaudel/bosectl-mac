@@ -62,6 +62,7 @@ public enum PreviewFixtures {
             .init(1, 2): { _ in [.status(.init(1, 2), [0] + Array(model.read(\.name).utf8) + [0])] },
             .init(2, 2): { _ in [.status(.init(2, 2), [model.read(\.battery)])] },
             .init(2, 3): { _ in [.status(.init(2, 3), [model.read(\.charging) ? 1 : 0])] },
+            .init(2, 5): { _ in [.status(.init(2, 5), [model.read(\.charging) ? 1 : 0])] },
             .init(5, 1): { _ in
                 let source = model.read(\.source)
                 return [.status(.init(5, 1), [0, 0, source == nil ? 0 : 1] + (source?.bytes ?? []))]

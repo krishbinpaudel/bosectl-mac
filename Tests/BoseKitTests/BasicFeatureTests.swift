@@ -78,6 +78,30 @@ private func caps(_ addresses: Set<FunctionAddress>) -> CapabilitySet {
         await #expect(throws: TransportError.self) { try await feature.load(context) }
     }
 
+    @Test func qc2ReadsChargingFrom2_5() async throws {
+        // Captured on a 0x4083: 2.3 is unsupported; 2.5 reads 01 while charging, 00 otherwise.
+        let device = ScriptedDevice()
+        await device.reply(to: .init(2, 2)) { _ in [.status(.init(2, 2), [0x28, 0xFF, 0xFF, 0x00])] }
+        await device.reply(to: .init(2, 5)) { _ in [.status(.init(2, 5), [0x01])] }
+        let addresses: Set<FunctionAddress> = [.init(2, 2), .init(2, 5)]
+        let feature = try #require(Battery.make(capabilities: caps(addresses), profile: ProductProfiles.qc2Headphones))
+        let state = try await feature.load(await makeContext(device, supporting: addresses))
+        #expect(state == Battery.State(percent: 40, charging: true))
+        #expect(!(await device.writes.contains { $0.address == .init(2, 3) }))
+        #expect(feature.notificationAddresses == [.init(2, 2), .init(2, 5)])
+    }
+
+    @Test func chargingAddressComesFromTheProfile() {
+        #expect(ProductProfiles.qcHeadphones2023.chargingAddress == .init(2, 3))
+        #expect(ProductProfiles.qc2Headphones.chargingAddress == .init(2, 5))
+        #expect(ProductProfiles.qc2Headphones.seedCapabilities.contains(.init(2, 5)))
+    }
+
+    @Test func batteryRefreshesQuicklyWhileWatching() throws {
+        let feature = try #require(Battery.make(capabilities: caps([.init(2, 2)]), profile: qc))
+        #expect(feature.refreshPolicy == .periodic(.seconds(15)))
+    }
+
     @Test func batteryNotificationUpdates() throws {
         let feature = try #require(Battery.make(capabilities: caps([.init(2, 2), .init(2, 3)]), profile: qc))
         let state = Battery.State(percent: 80, charging: false)

@@ -15,30 +15,35 @@ public struct Battery: Feature {
     }
 
     static let levelAddress = FunctionAddress(2, 2)
-    static let chargingAddress = FunctionAddress(2, 3)
-    static let refreshInterval: Duration = .seconds(60)
+    /// While the panel is open, so plugging in shows up quickly. With the
+    /// panel closed the scheduler stretches this to five minutes.
+    static let refreshInterval: Duration = .seconds(15)
 
     public static let id = FeatureID(rawValue: "battery")
-    public static let readAddresses: Set<FunctionAddress> = [levelAddress, chargingAddress]
+    /// The level plus every known charging address (for the unknown-product sweep).
+    public static let readAddresses: Set<FunctionAddress> = [levelAddress, FunctionAddress(2, 3), FunctionAddress(2, 5)]
 
-    private let readsCharging: Bool
+    /// The charging address to read, if this device has the profile's one.
+    private let chargingAddress: FunctionAddress?
 
     public static func make(capabilities: CapabilitySet, profile: ProductProfile) -> Battery? {
         guard capabilities.supports(levelAddress) else { return nil }
-        return Battery(readsCharging: capabilities.supports(chargingAddress))
+        return Battery(chargingAddress: capabilities.supports(profile.chargingAddress) ? profile.chargingAddress : nil)
     }
 
     public var refreshPolicy: RefreshPolicy { .periodic(Self.refreshInterval) }
     public var loadPriority: Int { 0 }
-    public var notificationAddresses: Set<FunctionAddress> { Self.readAddresses }
+    public var notificationAddresses: Set<FunctionAddress> {
+        chargingAddress.map { [Self.levelAddress, $0] } ?? [Self.levelAddress]
+    }
 
     public func load(_ context: FeatureContext) async throws(TransportError) -> State {
         let level = try await context.get(Self.levelAddress)
         let percent = try decoding { () throws(DecodeError) in try Self.percent(from: level) }
         var charging = false
-        if readsCharging {
+        if let chargingAddress {
             do {
-                charging = try Self.charging(from: try await context.get(Self.chargingAddress))
+                charging = try Self.charging(from: try await context.get(chargingAddress))
             } catch let error where error.meansUnsupported {
                 charging = false
             }
@@ -52,7 +57,7 @@ public struct Battery: Feature {
         case Self.levelAddress:
             guard let percent = try? Self.percent(from: packet) else { return nil }
             next.percent = percent
-        case Self.chargingAddress:
+        case chargingAddress:
             guard let charging = try? Self.charging(from: packet) else { return nil }
             next.charging = charging
         default:

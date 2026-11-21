@@ -34,12 +34,14 @@ public struct ProductProfile: Sendable {
     public var eqBandNames: [Int: String]
     public var defaultModeNames: [Int: String]
     public var modeRecordLayout: ModeRecordLayout
+    /// Where the product reports charging: 2.3 on older models, 2.5 on 0x4083.
+    public var chargingAddress: FunctionAddress
     public var quirks: Set<Quirk>
 
     public init(identity: ProductIdentity?, displayName: String, preferredChannels: [UInt8],
                 seedCapabilities: Set<FunctionAddress>, eqBandNames: [Int: String],
                 defaultModeNames: [Int: String], modeRecordLayout: ModeRecordLayout = .legacy,
-                quirks: Set<Quirk>) {
+                chargingAddress: FunctionAddress = FunctionAddress(2, 3), quirks: Set<Quirk>) {
         self.identity = identity
         self.displayName = displayName
         self.preferredChannels = preferredChannels
@@ -47,6 +49,7 @@ public struct ProductProfile: Sendable {
         self.eqBandNames = eqBandNames
         self.defaultModeNames = defaultModeNames
         self.modeRecordLayout = modeRecordLayout
+        self.chargingAddress = chargingAddress
         self.quirks = quirks
     }
 }
@@ -110,11 +113,14 @@ public enum ProductProfiles {
             .init(31, 1), .init(31, 3), .init(31, 6),   // audio modes
             .init(31, 10),                              // live sound settings (immersive audio)
             .init(1, 9),                                // Shortcut button action
+            .init(2, 5),                                // charging (2.3 is unsupported here)
         ],
         eqBandNames: standardEQBandNames,
         defaultModeNames: standardModeNames,
         // Captured records: CNC at byte 42; slots 4–10 are typeless "None" placeholders.
         modeRecordLayout: ProductProfile.ModeRecordLayout(cncOffset: 42, skipsUntypedSlots: true),
+        // Read 01 while charging, 00 otherwise (2.2 doesn't change).
+        chargingAddress: FunctionAddress(2, 5),
         quirks: [.sidetoneRequiresEnableByte]
     )
 }

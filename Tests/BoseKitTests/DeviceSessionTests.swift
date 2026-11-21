@@ -263,7 +263,7 @@ actor SnapshotRecorder {
     }
 
     let policies: [(FeatureID, RefreshPolicy)] = [
-        (Battery.id, .periodic(.seconds(60))),
+        (Battery.id, .periodic(.seconds(15))),
         (PairedDevices.id, .periodic(.seconds(60))),
         (NoiseModes.id, .liveWhileWatching),
         (NoiseCancelling.id, .liveWhileWatching),
@@ -285,7 +285,8 @@ actor SnapshotRecorder {
         let plan = RefreshScheduler.plan(policies, watching: true, menuBarBattery: true)
         #expect(plan == [
             .seconds(2): [NoiseModes.id, NoiseCancelling.id, ImmersiveAudio.id],
-            .seconds(60): [Battery.id, PairedDevices.id],
+            .seconds(15): [Battery.id],
+            .seconds(60): [PairedDevices.id],
         ])
     }
 
@@ -296,7 +297,7 @@ actor SnapshotRecorder {
         await session.setMenuBarBatteryVisible(true)
         #expect(await session.refreshTimerIntervals == [.seconds(300)])
         await session.setWatching(true)
-        #expect(await session.refreshTimerIntervals == [.seconds(2), .seconds(60)])
+        #expect(await session.refreshTimerIntervals == [.seconds(2), .seconds(15), .seconds(60)])
         await session.setWatching(false)
         await session.setMenuBarBatteryVisible(false)
         #expect(await session.refreshTimerIntervals.isEmpty)

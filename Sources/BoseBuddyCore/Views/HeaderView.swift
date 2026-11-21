@@ -49,10 +49,14 @@ struct HeaderView: View {
     }
 }
 
-/// The headphone glyph on glass, ringed by the battery level.
+/// The headphone glyph on glass, ringed by the battery level. While charging,
+/// a highlight travels around the ring and a pulsing bolt sits on it.
 struct BatteryDisc: View {
     let battery: Battery.State?
     let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var charging: Bool { battery?.charging == true }
 
     var body: some View {
         ZStack {
@@ -68,8 +72,23 @@ struct BatteryDisc: View {
                 .stroke(ringColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.smooth, value: battery?.percent)
+            if charging && !reduceMotion {
+                ChargingSweep()
+            }
+            if charging {
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 17, height: 17)
+                    .background(Circle().fill(Color.green))
+                    .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
+                    .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                    .offset(x: 19, y: 19)
+                    .transition(.scale.combined(with: .opacity))
+            }
         }
         .frame(width: 54, height: 54)
+        .animation(.spring(duration: 0.35), value: charging)
         .accessibilityHidden(true)
     }
 
@@ -84,13 +103,39 @@ struct BatteryDisc: View {
     }
 }
 
+/// A short bright arc that travels around the battery ring. Driven by the
+/// display clock only while shown, so it costs nothing when not charging or
+/// when the panel is closed.
+struct ChargingSweep: View {
+    static let period: Double = 1.8
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
+            Circle()
+                .trim(from: 0, to: 0.22)
+                .stroke(
+                    AngularGradient(colors: [Color.green.opacity(0), Color.white.opacity(0.95)],
+                                    center: .center, startAngle: .degrees(0), endAngle: .degrees(0.22 * 360)),
+                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                )
+                .rotationEffect(.degrees(phase * 360 - 90))
+                .blendMode(.plusLighter)
+        }
+    }
+}
+
 struct BatteryLabel: View {
     let state: Battery.State
 
     var body: some View {
         HStack(spacing: 3) {
             if state.charging {
-                Image(systemName: "bolt.fill").font(.caption).foregroundStyle(.green)
+                Image(systemName: "bolt.fill")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+                    .symbolEffect(.pulse, options: .repeating)
+                    .transition(.opacity)
             }
             Text("\(state.percent)%")
                 .fontWeight(.semibold)
