@@ -16,10 +16,7 @@ struct HeaderView: View {
             BatteryDisc(battery: battery, active: isAttached)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.headphonesName == "Your headphones" ? "Bose Headphones" : model.headphonesName)
-                    .font(.title3.weight(.semibold))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                HeadphonesTitle(model: model)
                 HStack(spacing: 6) {
                     if let battery { BatteryLabel(state: battery) }
                     Text(subtitle)
@@ -46,6 +43,61 @@ struct HeaderView: View {
         let source = model.snapshot?[AudioSource.self]?.activeAddress
         let playing = peers.first { $0.address == source && (!$0.isLocal || model.macAudioAvailable) }
         return PanelText.subtitle(attached: isAttached, playing: playing, connectedCount: model.audioSlotsInUse.count)
+    }
+}
+
+/// The headphones' name. With several Bose headphones paired it is also the
+/// picker that switches between them, like the AirPods menu in Control Center.
+struct HeadphonesTitle: View {
+    let model: AppModel
+
+    private var name: String {
+        model.headphonesName == "Your headphones" ? "Bose Headphones" : model.headphonesName
+    }
+
+    var body: some View {
+        if model.coordinator.paired.count > 1 {
+            Menu {
+                Picker("Headphones", selection: Binding(
+                    get: { model.coordinator.headphones?.address },
+                    set: { address in
+                        guard let address else { return }
+                        Task { await model.switchHeadphones(to: address) }
+                    }
+                )) {
+                    ForEach(model.coordinator.paired) { headphones in
+                        Text(PanelText.headphonesMenuItem(name: headphones.name,
+                                                          available: model.coordinator.isAvailable(headphones)))
+                            .tag(Optional(headphones.address))
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 4) {
+                    label
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize(horizontal: false, vertical: true)
+            .help("Choose headphones")
+            .accessibilityLabel("Headphones: \(name)")
+            .accessibilityHint("Choose which headphones BoseBuddy controls")
+        } else {
+            label
+        }
+    }
+
+    private var label: some View {
+        Text(name)
+            .font(.title3.weight(.semibold))
+            .lineLimit(1)
+            .truncationMode(.tail)
     }
 }
 

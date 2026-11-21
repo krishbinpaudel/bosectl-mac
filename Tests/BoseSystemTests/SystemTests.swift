@@ -127,6 +127,22 @@ private func scratchURL() -> URL {
         #expect(PairedHeadphonesLocator.attachable(list) { $0 == other }?.address == address)
     }
 
+    @Test func rememberedHeadphonesWinWhenConnected() {
+        let list = [
+            PairedHeadphones(address: other, name: "A", connected: true, identity: nil),
+            PairedHeadphones(address: address, name: "B", connected: true, identity: nil),
+        ]
+        #expect(PairedHeadphonesLocator.attachable(list, preferred: address) { _ in false }?.address == address)
+    }
+
+    @Test func rememberedHeadphonesWithoutConnectionFallBack() {
+        let list = [
+            PairedHeadphones(address: other, name: "A", connected: true, identity: nil),
+            PairedHeadphones(address: address, name: "B", connected: false, identity: nil),
+        ]
+        #expect(PairedHeadphonesLocator.attachable(list, preferred: address) { _ in false }?.address == other)
+    }
+
     @Test func noEvidenceMeansNoCandidate() {
         let list = [PairedHeadphones(address: address, name: "Bosekrish", connected: false, identity: nil)]
         #expect(PairedHeadphonesLocator.attachable(list) { _ in false } == nil)
@@ -138,11 +154,18 @@ private func scratchURL() -> URL {
 @Suite struct BluetoothConnectionObserverTests {
     @Test func acceptsCallbacksOnABackgroundQueue() async throws {
         let observer = BluetoothConnectionObserver()
-        let device = try #require(IOBluetoothDevice(addressString: "68-f2-1f-d7-03-d0"))
-        var events = observer.events.makeAsyncIterator()
+        // An address no real device has. Registering also reports devices that
+        // are already connected, so other events may arrive first.
+        let device = try #require(IOBluetoothDevice(addressString: "02-00-00-b0-5e-01"))
+        let expected = BluetoothConnectionObserver.Event.connected(BluetoothAddress(string: "02:00:00:B0:5E:01")!)
         DispatchQueue(label: "test.coordinatorQueue").async {
             observer.perform(NSSelectorFromString("deviceConnected:device:"), with: nil, with: device)
         }
-        #expect(await events.next() == .connected(BluetoothAddress(string: "68:F2:1F:D7:03:D0")!))
+        var received = false
+        for await event in observer.events where event == expected {
+            received = true
+            break
+        }
+        withExtendedLifetime(observer) { #expect(received) }
     }
 }

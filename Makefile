@@ -15,6 +15,8 @@ probe:
 	swift run -c release bose-probe dump --out docs/devices/probe-$$(date +%s).json
 
 install: build
+	@# A running copy would otherwise keep the old binary alive; open just re-activates it.
+	-osascript -e 'quit app "BoseBuddy"' 2>/dev/null; sleep 1
 	rm -rf /Applications/BoseBuddy.app
 	cp -R dist/BoseBuddy.app /Applications/BoseBuddy.app
 	open /Applications/BoseBuddy.app

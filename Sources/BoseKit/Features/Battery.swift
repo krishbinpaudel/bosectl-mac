@@ -21,14 +21,20 @@ public struct Battery: Feature {
 
     public static let id = FeatureID(rawValue: "battery")
     /// The level plus every known charging address (for the unknown-product sweep).
-    public static let readAddresses: Set<FunctionAddress> = [levelAddress, FunctionAddress(2, 3), FunctionAddress(2, 5)]
+    public static let readAddresses: Set<FunctionAddress> = Set([levelAddress] + chargingAddresses)
 
     /// The charging address to read, if this device has the profile's one.
     private let chargingAddress: FunctionAddress?
 
+    /// Every address a Bose product is known to report charging on, oldest first.
+    static let chargingAddresses = [FunctionAddress(2, 3), FunctionAddress(2, 5)]
+
+    /// Charging comes from the profile's address; a product without a profile
+    /// (or whose profile's address it lacks) uses whichever known one it has.
     public static func make(capabilities: CapabilitySet, profile: ProductProfile) -> Battery? {
         guard capabilities.supports(levelAddress) else { return nil }
-        return Battery(chargingAddress: capabilities.supports(profile.chargingAddress) ? profile.chargingAddress : nil)
+        let candidates = [profile.chargingAddress] + chargingAddresses
+        return Battery(chargingAddress: candidates.first(where: capabilities.supports))
     }
 
     public var refreshPolicy: RefreshPolicy { .periodic(Self.refreshInterval) }

@@ -10,10 +10,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let model: AppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
-    /// Watches clicks in other apps while the panel is open. `.transient`
-    /// alone relies on BoseBuddy being the active app, and since macOS 14
-    /// `NSApp.activate()` is only a request, so the panel could stay open.
-    private var outsideClickMonitor: Any?
+    /// Event monitors installed while the panel is open; see `PanelDismissal`
+    /// for why the popover manages its own closing.
+    private var monitors: [Any] = []
+    private var deactivationObserver: NSObjectProtocol?
 
     init(model: AppModel, actions: PopoverActions) {
         self.model = model
@@ -23,11 +23,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             button.image = Self.menuIcon()
             button.imagePosition = .imageLeading
             button.target = self
-            button.action = #selector(toggle)
+            button.action = #selector(statusItemClicked)
             button.toolTip = "BoseBuddy"
         }
 
-        popover.behavior = .transient
+        popover.behavior = .applicationDefined
+        popover.animates = true
         popover.delegate = self
         let hosting = NSHostingController(rootView: PopoverView(model: model, actions: actions))
         hosting.sizingOptions = .preferredContentSize
@@ -41,25 +42,83 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
-            [weak self] _ in
-            // Hop explicitly rather than assume which thread AppKit uses.
-            Task { @MainActor in self?.popover.performClose(nil) }
-        }
+        button.highlight(true)
+        installMonitors()
         model.popoverOpened()
     }
 
-    @objc private func toggle() {
-        if popover.isShown {
-            popover.performClose(nil)
-        } else {
-            showPopover()
+    @objc private func statusItemClicked() { handle(.statusItem) }
+
+    private func handle(_ event: PanelDismissal.Event) {
+        switch PanelDismissal.action(for: event, panelShown: popover.isShown) {
+        case .open: showPopover()
+        case .close: popover.performClose(nil)
+        case .none: break
         }
     }
 
+    private func installMonitors() {
+        removeMonitors()
+        // Clicks in other apps, on the desktop and on other menu bar items.
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: {
+            [weak self] _ in
+            // Hop explicitly rather than assume which thread AppKit uses.
+            Task { @MainActor in self?.handle(.otherApp) }
+        }) {
+            monitors.append(global)
+        }
+        // Clicks in BoseBuddy's own windows, and Escape. Local monitors run on
+        // the main thread before the event is dispatched.
+        if let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown], handler: {
+            [weak self] event in
+            MainActor.assumeIsolated { self?.handleLocal(event) }
+            return event
+        }) {
+            monitors.append(local)
+        }
+        deactivationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handle(.appDeactivated) }
+        }
+    }
+
+    private func handleLocal(_ event: NSEvent) {
+        if event.type == .keyDown {
+            // 53 = Escape. Only when the panel itself has focus, so Escape in
+            // the panel's alert dismisses the alert, not the panel.
+            if event.keyCode == 53, event.window === panelWindow { handle(.escapeKey) }
+            return
+        }
+        handle(classify(event.window))
+    }
+
+    /// Where a click inside BoseBuddy landed.
+    private func classify(_ window: NSWindow?) -> PanelDismissal.Event {
+        guard let window else { return .otherWindow }
+        // The status item's own window: its action handles the click.
+        if window === item.button?.window { return .panel }
+        if window === panelWindow { return .panel }
+        // Only a real titled window (the setup guide) counts as somewhere
+        // else. Alerts, sheets and the gear menu's window belong to the panel.
+        guard window.styleMask.contains(.titled), !(window is NSPanel), window.sheetParent == nil else {
+            return .panelAttachment
+        }
+        return .otherWindow
+    }
+
+    private var panelWindow: NSWindow? { popover.contentViewController?.view.window }
+
+    private func removeMonitors() {
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        if let deactivationObserver { NotificationCenter.default.removeObserver(deactivationObserver) }
+        deactivationObserver = nil
+    }
+
     func popoverDidClose(_ notification: Notification) {
-        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
-        outsideClickMonitor = nil
+        removeMonitors()
+        item.button?.highlight(false)
         model.popoverClosed()
     }
 

@@ -20,12 +20,20 @@ public final class PreviewHeadphoneEnvironment: HeadphoneEnvironment {
         audio = Mutex(macAudio)
     }
 
+    public static let otherHeadphonesAddress = BluetoothAddress(string: "AC:BF:71:00:00:02")!
+
+    /// The pretend headphones plus a second, disconnected pair, so previews
+    /// show the headphones picker.
     public func pairedHeadphones() async -> [PairedHeadphones] {
         [PairedHeadphones(address: Self.headphonesAddress, name: "Bose QC Headphones",
-                          connected: connected, identity: PreviewFixtures.qc2Identity)]
+                          connected: connected, identity: PreviewFixtures.qc2Identity),
+         PairedHeadphones(address: Self.otherHeadphonesAddress, name: "Bose QC Earbuds",
+                          connected: false, identity: nil)]
     }
 
-    public func audioAvailable(for address: BluetoothAddress?) -> Bool { connected && audio.withLock { $0 } }
+    public func audioAvailable(for address: BluetoothAddress?) -> Bool {
+        address != Self.otherHeadphonesAddress && connected && audio.withLock { $0 }
+    }
     public func audioChanges() -> AsyncStream<Void> { AsyncStream { _ in } }
 
     public func waitForAudio(available: Bool, for address: BluetoothAddress?, deadline: Duration) async -> Bool {
@@ -45,7 +53,7 @@ public extension AppModel {
     /// to bring the pretend headphones online.
     static func preview(preferences: Preferences = Preferences(), connected: Bool = true) -> AppModel {
         let environment = PreviewHeadphoneEnvironment(connected: connected)
-        let coordinator = ConnectionCoordinator(environment: environment)
+        let coordinator = ConnectionCoordinator(environment: environment, preferences: preferences)
         return AppModel(preferences: preferences, coordinator: coordinator, environment: environment)
     }
 }

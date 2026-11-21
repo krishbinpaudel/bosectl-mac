@@ -98,6 +98,68 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
     }
 }
 
+@Suite @MainActor struct MultipleHeadphonesTests {
+    let second = BluetoothAddress(string: "AC:BF:71:00:00:02")!
+
+    private func preferences() -> Preferences {
+        Preferences(defaults: UserDefaults(suiteName: "BoseBuddyTests.\(UUID().uuidString)")!)
+    }
+
+    @Test func listsEveryPairedHeadphones() async {
+        let env = FakeEnvironment()
+        env.addHeadphones(second, name: "Bose Earbuds", connected: false)
+        let coordinator = ConnectionCoordinator(environment: env, preferences: preferences())
+        coordinator.start()
+        #expect(await eventually { coordinator.paired.count == 2 })
+    }
+
+    @Test func switchingAttachesTheChosenHeadphonesAndRemembersThem() async {
+        let env = FakeEnvironment()
+        env.addHeadphones(second, name: "Bose Earbuds", connected: true)
+        let prefs = preferences()
+        let coordinator = ConnectionCoordinator(environment: env, preferences: prefs)
+        coordinator.start()
+        #expect(await eventually { coordinator.state == .attached(FakeEnvironment.headphonesAddress) })
+        await coordinator.switchHeadphones(to: second)
+        #expect(coordinator.state == .attached(second))
+        #expect(coordinator.headphones?.address == second)
+        #expect(prefs.preferredHeadphones == second.description)
+    }
+
+    @Test func automaticAttachPrefersRememberedHeadphones() async {
+        let env = FakeEnvironment()
+        env.addHeadphones(second, name: "Bose Earbuds", connected: true)
+        let prefs = preferences()
+        prefs.preferredHeadphones = second.description
+        let coordinator = ConnectionCoordinator(environment: env, preferences: prefs)
+        coordinator.start()
+        #expect(await eventually { coordinator.state == .attached(second) })
+        #expect(env.openedAddresses == [second])
+    }
+
+    @Test func switchingToDisconnectedHeadphonesExplainsWhy() async {
+        let env = FakeEnvironment()
+        env.addHeadphones(second, name: "Bose Earbuds", connected: false)
+        let coordinator = ConnectionCoordinator(environment: env, preferences: preferences())
+        coordinator.start()
+        #expect(await eventually { coordinator.state == .attached(FakeEnvironment.headphonesAddress) })
+        await coordinator.switchHeadphones(to: second)
+        #expect(coordinator.state == .failed(.headphonesNotConnectedNamed("Bose Earbuds")))
+        #expect(env.openedAddresses == [FakeEnvironment.headphonesAddress])
+    }
+
+    @Test func losingOneHeadphonesAttachesAnotherConnectedOne() async {
+        let env = FakeEnvironment()
+        env.addHeadphones(second, name: "Bose Earbuds", connected: true)
+        let coordinator = ConnectionCoordinator(environment: env, preferences: preferences())
+        coordinator.start()
+        #expect(await eventually { coordinator.state == .attached(FakeEnvironment.headphonesAddress) })
+        env.state.withLock { $0.paired[0].connected = false }
+        env.emit(.disconnected(FakeEnvironment.headphonesAddress))
+        #expect(await eventually { coordinator.state == .attached(second) })
+    }
+}
+
 @Suite @MainActor struct AppModelTests {
     @Test func neverConnectsMacAudioAutomatically() async throws {
         let env = FakeEnvironment()

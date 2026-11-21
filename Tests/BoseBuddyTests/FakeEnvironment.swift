@@ -13,6 +13,7 @@ final class FakeEnvironment: HeadphoneEnvironment {
         var openCount = 0
         var openFailure: TransportError?
         var devices: [ScriptedDevice] = []
+        var opened: [BluetoothAddress] = []
     }
 
     let state: Mutex<State>
@@ -64,6 +65,7 @@ final class FakeEnvironment: HeadphoneEnvironment {
     func openChannel(for headphones: PairedHeadphones, profile: ProductProfile) async throws(TransportError) -> any ByteChannel {
         let failure = state.withLock { state -> TransportError? in
             state.openCount += 1
+            state.opened.append(headphones.address)
             return state.openFailure
         }
         if let failure { throw failure }
@@ -85,6 +87,16 @@ final class FakeEnvironment: HeadphoneEnvironment {
         state.withLock { $0.audio = audio }
         audioSinks.withLock { $0.forEach { $0.yield() } }
     }
+
+    /// Pairs a second set of headphones (same scripted device model).
+    func addHeadphones(_ address: BluetoothAddress, name: String, connected: Bool) {
+        let headphones = PairedHeadphones(address: address, name: name, connected: connected,
+                                          identity: PreviewFixtures.qcIdentity)
+        state.withLock { $0.paired.append(headphones) }
+    }
+
+    /// Addresses passed to `openChannel`, in order.
+    var openedAddresses: [BluetoothAddress] { state.withLock { $0.opened } }
 
     func failOpens(with error: TransportError?) { state.withLock { $0.openFailure = error } }
     func emit(_ event: BluetoothConnectionObserver.Event) { connectionSink.yield(event) }

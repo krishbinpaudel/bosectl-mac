@@ -20,6 +20,17 @@ enum PanelText {
         return holdsAudio ? "Connected" : nil
     }
 
+    /// What clicking a device row does, shown while the pointer is over it.
+    static func rowAction(for peer: Peer, holdsAudio: Bool) -> String {
+        if holdsAudio { return "Disconnect" }
+        return peer.isLocal ? "Use for Audio" : "Connect"
+    }
+
+    /// An entry in the headphones picker.
+    static func headphonesMenuItem(name: String, available: Bool) -> String {
+        available ? name : "\(name) — Not Connected"
+    }
+
     static func title(for action: ShortcutButton.Action) -> String {
         switch action {
         case .immersiveAudio: "Immersive Audio"

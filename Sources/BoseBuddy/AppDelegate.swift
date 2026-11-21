@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.enableFileLogging()
         let preferences = Preferences()
         let environment = LiveHeadphoneEnvironment()
-        let coordinator = ConnectionCoordinator(environment: environment)
+        let coordinator = ConnectionCoordinator(environment: environment, preferences: preferences)
         let model = AppModel(preferences: preferences, coordinator: coordinator, environment: environment)
         self.model = model
         // Spotlight / Siri / Shortcuts actions run in this process against this model.

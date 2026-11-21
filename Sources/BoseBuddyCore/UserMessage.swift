@@ -6,6 +6,8 @@ import BoseTransport
 /// Copy is carried over from BoseBuddy 1.x.
 public enum UserMessage: Equatable, Sendable {
     case headphonesNotConnected
+    /// One of several paired headphones was chosen but isn't connected to this Mac.
+    case headphonesNotConnectedNamed(String)
     case channelOpenFailed
     case linkLost
     case macAudioDidNotAppear
@@ -26,6 +28,8 @@ public enum UserMessage: Equatable, Sendable {
         switch self {
         case .headphonesNotConnected:
             "Connect the headphones from the side button or the Bose app on your phone, then try again."
+        case .headphonesNotConnectedNamed(let name):
+            "\(name) isn't connected to this Mac. Turn them on, or connect them from Bluetooth settings, then try again."
         case .channelOpenFailed:
             "Connected to the headphones but couldn't open the Bluetooth channel."
         case .linkLost:

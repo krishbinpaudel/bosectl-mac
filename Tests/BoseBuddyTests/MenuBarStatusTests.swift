@@ -32,3 +32,29 @@ import Testing
         #expect(status.accessibilityLabel == "BoseBuddy, not connected")
     }
 }
+
+/// Clicking the menu bar item while the panel is open must close it, not
+/// close-then-reopen (what `NSPopover.transient` did).
+@Suite struct PanelDismissalTests {
+    @Test func statusItemClickTogglesInsteadOfDismissing() {
+        #expect(PanelDismissal.action(for: .statusItem, panelShown: true) == .close)
+        #expect(PanelDismissal.action(for: .statusItem, panelShown: false) == .open)
+    }
+
+    @Test func clicksElsewhereCloseAnOpenPanel() {
+        #expect(PanelDismissal.action(for: .otherApp, panelShown: true) == .close)
+        #expect(PanelDismissal.action(for: .otherWindow, panelShown: true) == .close)
+        #expect(PanelDismissal.action(for: .appDeactivated, panelShown: true) == .close)
+        #expect(PanelDismissal.action(for: .escapeKey, panelShown: true) == .close)
+    }
+
+    @Test func clicksInsideThePanelOrItsAlertsKeepItOpen() {
+        #expect(PanelDismissal.action(for: .panel, panelShown: true) == .none)
+        #expect(PanelDismissal.action(for: .panelAttachment, panelShown: true) == .none)
+    }
+
+    @Test func nothingHappensWhileClosed() {
+        #expect(PanelDismissal.action(for: .otherApp, panelShown: false) == .none)
+        #expect(PanelDismissal.action(for: .escapeKey, panelShown: false) == .none)
+    }
+}

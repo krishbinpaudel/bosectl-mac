@@ -91,6 +91,13 @@ private func caps(_ addresses: Set<FunctionAddress>) -> CapabilitySet {
         #expect(feature.notificationAddresses == [.init(2, 2), .init(2, 5)])
     }
 
+    @Test func unknownProductUsesWhicheverChargingAddressItHas() throws {
+        // A product without a profile is swept; it may report charging on 2.5 like the QC 2.
+        let feature = try #require(Battery.make(capabilities: caps([.init(2, 2), .init(2, 5)]),
+                                                profile: ProductProfiles.generic))
+        #expect(feature.notificationAddresses == [.init(2, 2), .init(2, 5)])
+    }
+
     @Test func chargingAddressComesFromTheProfile() {
         #expect(ProductProfiles.qcHeadphones2023.chargingAddress == .init(2, 3))
         #expect(ProductProfiles.qc2Headphones.chargingAddress == .init(2, 5))

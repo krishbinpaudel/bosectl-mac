@@ -31,13 +31,24 @@ public enum PairedHeadphonesLocator {
         await Task.detached(priority: .utility) { scan() }.value
     }
 
-    /// The headphones to attach to: one IOBluetooth reports connected, else one
-    /// macOS has as an audio output. nil when there's no evidence of a
-    /// connection, because opening a channel to a disconnected device would
-    /// page it and could take it from another device.
-    public static func attachable(_ paired: [PairedHeadphones],
+    /// The headphones to attach to: the remembered ones if they're connected,
+    /// else one IOBluetooth reports connected, else one macOS has as an audio
+    /// output. nil when there's no evidence of a connection, because opening a
+    /// channel to a disconnected device would page it and could take it from
+    /// another device.
+    public static func attachable(_ paired: [PairedHeadphones], preferred: BluetoothAddress? = nil,
                                   hasAudioRoute: (BluetoothAddress) -> Bool) -> PairedHeadphones? {
-        paired.first(where: \.connected) ?? paired.first { hasAudioRoute($0.address) }
+        if let preferred, let match = paired.first(where: { $0.address == preferred }),
+           isAvailable(match, hasAudioRoute: hasAudioRoute) {
+            return match
+        }
+        return paired.first(where: \.connected) ?? paired.first { hasAudioRoute($0.address) }
+    }
+
+    /// Whether there's evidence these headphones are connected to this Mac.
+    public static func isAvailable(_ headphones: PairedHeadphones,
+                                   hasAudioRoute: (BluetoothAddress) -> Bool) -> Bool {
+        headphones.connected || hasAudioRoute(headphones.address)
     }
 
     /// Collapses entries that share an address (IOBluetooth lists dual-mode

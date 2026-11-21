@@ -7,6 +7,7 @@ struct PeerRow: View {
     let model: AppModel
     let snapshot: DeviceSnapshot
     let peer: Peer
+    @State private var hovering = false
 
     private var holdsAudio: Bool { peer.isLocal ? model.macAudioAvailable : peer.connected }
     private var isPlaying: Bool { holdsAudio && snapshot[AudioSource.self]?.activeAddress == peer.address }
@@ -40,13 +41,14 @@ struct PeerRow: View {
             .hoverHighlight()
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
         .disabled(isBusy || blockedByMultipoint || (!model.pending.isEmpty && !isBusy))
         .help(helpText)
         .contextMenu {
             if holdsAudio {
                 Button("Disconnect") { Task { await model.disconnect(peer) } }
             } else {
-                Button(peer.isLocal ? "Connect Audio" : "Connect") { Task { await model.connect(peer) } }
+                Button(PanelText.rowAction(for: peer, holdsAudio: false)) { Task { await model.connect(peer) } }
             }
         }
         .accessibilityElement(children: .combine)
@@ -57,8 +59,14 @@ struct PeerRow: View {
     private var trailing: some View {
         if isBusy {
             ProgressView().controlSize(.small)
+        } else if hovering && !blockedByMultipoint {
+            Text(PanelText.rowAction(for: peer, holdsAudio: holdsAudio))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(holdsAudio ? Color.secondary : Color.accentColor)
+                .transition(.opacity)
         } else if isPlaying {
             Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(Color.accentColor)
+                .symbolEffect(.variableColor.iterative, options: .repeating.speed(0.4))
         }
     }
 
@@ -68,7 +76,7 @@ struct PeerRow: View {
     }
 
     private var helpText: String {
-        holdsAudio ? "Disconnect \(PanelText.rowTitle(for: peer))" : "Connect \(PanelText.rowTitle(for: peer))"
+        "\(PanelText.rowAction(for: peer, holdsAudio: holdsAudio)) \(PanelText.rowTitle(for: peer))"
     }
 
     private func toggle() {

@@ -25,6 +25,8 @@ public final class ConnectionCoordinator {
     public private(set) var state: State = .idle
     public private(set) var session: DeviceSession?
     public private(set) var headphones: PairedHeadphones?
+    /// Every Bose headphone paired with this Mac, from the last scan.
+    public private(set) var paired: [PairedHeadphones] = []
     public private(set) var snapshot: DeviceSnapshot?
     /// Why the last attached session ended, if it ended on its own.
     public private(set) var lastLinkLoss: String?
@@ -33,11 +35,38 @@ public final class ConnectionCoordinator {
     @ObservationIgnored public var onSessionStarted: (@MainActor (DeviceSession) async -> Void)?
 
     @ObservationIgnored private let environment: any HeadphoneEnvironment
+    /// Remembers the user's choice when several headphones are paired. nil in
+    /// tests and previews that don't care, which keeps the choice in memory.
+    @ObservationIgnored private let preferences: Preferences?
+    @ObservationIgnored private var preferredInMemory: BluetoothAddress?
     @ObservationIgnored private var listeners: [Task<Void, Never>] = []
     @ObservationIgnored private var sessionGeneration = 0
 
-    public init(environment: any HeadphoneEnvironment) {
+    public init(environment: any HeadphoneEnvironment, preferences: Preferences? = nil) {
         self.environment = environment
+        self.preferences = preferences
+    }
+
+    /// The headphones automatic attach tries first.
+    public private(set) var preferredAddress: BluetoothAddress? {
+        get {
+            guard let preferences else { return preferredInMemory }
+            return preferences.preferredHeadphones.flatMap(BluetoothAddress.init(string:))
+        }
+        set {
+            if let preferences { preferences.preferredHeadphones = newValue?.description }
+            else { preferredInMemory = newValue }
+        }
+    }
+
+    /// Whether there's evidence these headphones are connected to this Mac.
+    public func isAvailable(_ headphones: PairedHeadphones) -> Bool {
+        PairedHeadphonesLocator.isAvailable(headphones) { environment.audioAvailable(for: $0) }
+    }
+
+    /// Re-reads the paired list (for the headphones picker).
+    public func refreshPaired() async {
+        paired = await environment.pairedHeadphones()
     }
 
     /// Begins listening for triggers and makes the first automatic attempt.
@@ -57,11 +86,24 @@ public final class ConnectionCoordinator {
     /// The user clicked Connect: attach, and report why if we can't.
     public func userRequestedConnect() async {
         guard !isBusy else { return }
-        let paired = await environment.pairedHeadphones()
-        guard let target = PairedHeadphonesLocator.attachable(paired, hasAudioRoute: {
-            environment.audioAvailable(for: $0)
-        }) else {
+        guard let target = await candidate() else {
             state = .failed(.headphonesNotConnected)
+            return
+        }
+        await attach(target, userInitiated: true)
+    }
+
+    /// The user picked other paired headphones: remember the choice, close the
+    /// current session and attach to them.
+    public func switchHeadphones(to address: BluetoothAddress) async {
+        await refreshPaired()
+        guard let target = paired.first(where: { $0.address == address }) else { return }
+        preferredAddress = address
+        if headphones?.address == address, session != nil { return }
+        await detach()
+        guard isAvailable(target) else {
+            headphones = target
+            state = .failed(.headphonesNotConnectedNamed(target.name))
             return
         }
         await attach(target, userInitiated: true)
@@ -95,17 +137,24 @@ public final class ConnectionCoordinator {
         case .connected:
             await attachIfAvailable()
         case .disconnected(let address):
-            if address == headphones?.address { await detach() }
+            guard address == headphones?.address else { return }
+            await detach()
+            // Other paired headphones may still be connected.
+            await attachIfAvailable()
         }
     }
 
     private func attachIfAvailable() async {
-        guard !isBusy else { return }
-        let paired = await environment.pairedHeadphones()
-        guard let target = PairedHeadphonesLocator.attachable(paired, hasAudioRoute: {
-            environment.audioAvailable(for: $0)
-        }) else { return }
+        guard !isBusy, let target = await candidate() else { return }
         await attach(target, userInitiated: false)
+    }
+
+    /// Rescans the paired list and picks the headphones to attach to.
+    private func candidate() async -> PairedHeadphones? {
+        await refreshPaired()
+        return PairedHeadphonesLocator.attachable(paired, preferred: preferredAddress) {
+            environment.audioAvailable(for: $0)
+        }
     }
 
     private func attach(_ target: PairedHeadphones, userInitiated: Bool) async {

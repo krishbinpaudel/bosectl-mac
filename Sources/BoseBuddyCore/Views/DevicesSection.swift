@@ -56,7 +56,7 @@ struct MultipointRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "rectangle.connected.to.line.below")
+            Image(systemName: "point.3.connected.trianglepath.dotted")
                 .font(.system(size: 13, weight: .medium))
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(Color.primary.opacity(0.1)))

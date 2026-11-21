@@ -76,6 +76,7 @@ public final class AppModel {
 
     public func popoverOpened() {
         refreshMacAudio()
+        Task { await coordinator.refreshPaired() }
         guard let session = coordinator.session else { return }
         Task {
             await session.setWatching(true)
@@ -92,6 +93,13 @@ public final class AppModel {
     public func connect() async {
         message = nil
         await coordinator.userRequestedConnect()
+        if case .failed(let failure) = coordinator.state { message = failure }
+    }
+
+    /// Switches control to other paired Bose headphones.
+    public func switchHeadphones(to address: BluetoothAddress) async {
+        message = nil
+        await coordinator.switchHeadphones(to: address)
         if case .failed(let failure) = coordinator.state { message = failure }
     }
 

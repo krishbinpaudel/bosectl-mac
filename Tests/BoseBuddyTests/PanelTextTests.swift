@@ -15,6 +15,17 @@ import Testing
         #expect(PanelText.subtitle(attached: false, playing: nil, connectedCount: 0) == "Not Connected")
     }
 
+    @Test func rowActionSaysWhatAClickDoes() {
+        #expect(PanelText.rowAction(for: phone, holdsAudio: false) == "Connect")
+        #expect(PanelText.rowAction(for: phone, holdsAudio: true) == "Disconnect")
+        #expect(PanelText.rowAction(for: mac, holdsAudio: false) == "Use for Audio")
+    }
+
+    @Test func headphonesMenuMarksUnavailableOnes() {
+        #expect(PanelText.headphonesMenuItem(name: "Bosekrish", available: true) == "Bosekrish")
+        #expect(PanelText.headphonesMenuItem(name: "Earbuds", available: false) == "Earbuds — Not Connected")
+    }
+
     @Test func rowStatusDistinguishesAudioFromConnected() {
         #expect(PanelText.rowStatus(for: mac, holdsAudio: true, isPlaying: true) == "Playing")
         #expect(PanelText.rowStatus(for: mac, holdsAudio: false, isPlaying: false) == "Control only")
