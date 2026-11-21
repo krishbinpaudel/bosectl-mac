@@ -3,8 +3,11 @@
 //   bose-probe list                       paired Bose headphones and their identity
 //   bose-probe dump [--out <path>]        get every function (except fblock 3), write JSON
 //   bose-probe get <fblock.function> [hex] one raw get
+//   bose-probe session [--trace]          connect like the app does and print what it would show
+//   bose-probe watch [seconds]            print every packet the headphones send unprompted
 //
-// It only ever sends `get`, which reads state and never changes it.
+// `list`, `dump` and `get` only send `get`. `session` sends exactly what the
+// app sends on connect: reads, plus the mode-list request (31.1 START).
 
 import BMAP
 import BoseKit
@@ -174,6 +177,87 @@ func single(_ addressText: String, payloadText: String?) async throws {
     print("\(reply.address) \(reply.op) \(hex(reply.payload))")
 }
 
+/// Wraps a channel and prints every packet in both directions (`--trace`).
+final class TracingChannel: ByteChannel {
+    let events: AsyncStream<ChannelEvent>
+    private let base: any ByteChannel
+
+    init(_ base: any ByteChannel) {
+        self.base = base
+        let (stream, sink) = AsyncStream<ChannelEvent>.makeStream()
+        events = stream
+        let upstream = base.events
+        Task {
+            var framer = BMAPFramer()
+            for await event in upstream {
+                if case .bytes(let bytes) = event {
+                    for packet in framer.push(bytes) {
+                        print("  ← \(packet.address) \(packet.op) \(hex(packet.payload))")
+                    }
+                }
+                sink.yield(event)
+            }
+            sink.finish()
+        }
+    }
+
+    func write(_ bytes: [UInt8]) async throws(TransportError) {
+        var framer = BMAPFramer()
+        for packet in framer.push(bytes) { print("  → \(packet.address) \(packet.op) \(hex(packet.payload))") }
+        try await base.write(bytes)
+    }
+
+    func close() async { await base.close() }
+}
+
+func session(trace: Bool) async throws {
+    let headphones = try await connectedHeadphones()
+    let profile = ProductProfiles.profile(for: headphones.identity)
+    let channel = try await RFCOMMByteChannel.open(address: headphones.address,
+                                                   preferredChannels: profile.preferredChannels)
+    print("Connected to \(headphones.name) on channel \(channel.channelID); profile: \(profile.displayName)")
+    let session = DeviceSession(channel: trace ? TracingChannel(channel) : channel, identity: headphones.identity)
+    let started = ContinuousClock.now
+    Task { await session.run() }
+    var last: DeviceSnapshot?
+    for await snapshot in session.snapshots {
+        last = snapshot
+        if snapshot.phase == .ready { break }
+        if case .closed = snapshot.phase { break }
+    }
+    let elapsed = ContinuousClock.now - started
+    await session.close()
+    guard let snapshot = last else { throw ProbeFailure(description: "no snapshot") }
+    print("phase: \(snapshot.phase) after \(elapsed.formatted(.units(allowed: [.seconds, .milliseconds])))")
+    if let caps = snapshot.capabilities { print("capabilities: \(caps.source.rawValue), \(caps.addresses.count) functions") }
+    print("features: \(snapshot.activeFeatures.map(\.rawValue).sorted().joined(separator: ", "))")
+    if let info = snapshot[ProductInfo.self] { print("name: \(info.name)  firmware: \(info.firmware)") }
+    if let battery = snapshot[Battery.self] { print("battery: \(battery.percent)%\(battery.charging ? " charging" : "")") }
+    if let modes = snapshot[NoiseModes.self] {
+        print("modes: \(modes.modes.map { "\($0.index)=\($0.name)(cnc \($0.cncLevel))" }.joined(separator: ", ")); current: \(modes.current.map(String.init) ?? "none")")
+    }
+    if let eq = snapshot[Equalizer.self] { print("eq: \(eq.bands.map { "\($0.name) \($0.value) [\($0.range)]" }.joined(separator: ", "))") }
+    if let sidetone = snapshot[Sidetone.self] { print("sidetone: \(sidetone.level)") }
+    if let multipoint = snapshot[Multipoint.self] { print("multipoint: \(multipoint.enabled)") }
+    if let source = snapshot[AudioSource.self] { print("source: \(source.kind) \(source.activeAddress.map(String.init(describing:)) ?? "")") }
+    for peer in snapshot[PairedDevices.self]?.peers ?? [] {
+        print("peer: \(peer.address)  \(peer.displayName)  connected=\(peer.connected) local=\(peer.isLocal) bose=\(peer.isBoseProduct)")
+    }
+}
+
+func watch(seconds: Int) async throws {
+    let (_, correlator) = try await open(try await connectedHeadphones())
+    print("Listening for \(seconds) s. Change mode, volume or connections on the headphones now…")
+    let printer = Task {
+        for await packet in correlator.notifications {
+            print("  ← \(packet.address) \(packet.op) \(hex(packet.payload))")
+        }
+    }
+    try? await Task.sleep(for: .seconds(seconds))   // listening window, not a device-state wait
+    await correlator.shutdown()
+    printer.cancel()
+}
+
 let arguments = Array(CommandLine.arguments.dropFirst())
 do {
     switch arguments.first {
@@ -182,10 +266,14 @@ do {
     case "dump":
         let out = arguments.firstIndex(of: "--out").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
         try await dump(to: out)
+    case "watch":
+        try await watch(seconds: arguments.dropFirst().first.flatMap(Int.init) ?? 30)
+    case "session":
+        try await session(trace: arguments.contains("--trace"))
     case "get" where arguments.count >= 2:
         try await single(arguments[1], payloadText: arguments.count > 2 ? arguments[2] : nil)
     default:
-        print("usage: bose-probe list | dump [--out <path>] | get <fblock.function> [hex]")
+        print("usage: bose-probe list | dump [--out <path>] | get <fblock.function> [hex] | session [--trace] | watch [seconds]")
         exit(64)
     }
 } catch {

@@ -52,7 +52,7 @@ public actor DeviceSession {
 
         snapshot.phase = .discovering
         publish()
-        let sweep = FeatureRegistry.all.reduce(into: Set<FunctionAddress>()) { $0.formUnion($1.readAddresses) }
+        let sweep = FeatureRegistry.all.reduce(into: Set<FunctionAddress>()) { $0.formUnion($1.addresses) }
         let capabilities = await CapabilityResolver.resolve(correlator: correlator, profile: profile,
                                                             knownProduct: profile.identity != nil,
                                                             sweepAddresses: sweep)

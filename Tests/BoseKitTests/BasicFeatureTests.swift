@@ -20,6 +20,15 @@ private func caps(_ addresses: Set<FunctionAddress>) -> CapabilitySet {
         #expect(state == ProductInfo.State(name: "QC", firmware: "1.0.6"))
     }
 
+    @Test func nameSkipsLeadingHeaderByte() async throws {
+        // Captured from a 0x4083: 1.2 → 00 "Bosekrish".
+        let device = ScriptedDevice()
+        await device.reply(to: .init(1, 2)) { _ in [.status(.init(1, 2), [0x00] + Array("Bosekrish".utf8))] }
+        let feature = try #require(ProductInfo.make(capabilities: caps([.init(1, 2)]), profile: qc))
+        let state = try await feature.load(await makeContext(device, supporting: [.init(1, 2)]))
+        #expect(state.name == "Bosekrish")
+    }
+
     @Test func fallsBackToProfileNameWhenEmpty() async throws {
         let device = ScriptedDevice()
         await device.reply(to: .init(1, 2)) { _ in [.status(.init(1, 2), [0x00])] }

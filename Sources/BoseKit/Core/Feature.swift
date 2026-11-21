@@ -26,8 +26,12 @@ public protocol Feature: Sendable {
     associatedtype State: Sendable & Equatable
 
     static var id: FeatureID { get }
-    /// Addresses read when loading; the capability sweep probes these.
+    /// Addresses read when loading.
     static var readAddresses: Set<FunctionAddress> { get }
+    /// Every address the feature reads or writes. The capability sweep for
+    /// unknown products probes each with a harmless GET. Defaults to
+    /// `readAddresses`.
+    static var addresses: Set<FunctionAddress> { get }
     /// Returns nil when the device lacks what this feature requires.
     static func make(capabilities: CapabilitySet, profile: ProductProfile) -> Self?
 
@@ -46,6 +50,7 @@ public protocol Feature: Sendable {
 }
 
 public extension Feature {
+    static var addresses: Set<FunctionAddress> { readAddresses }
     var notificationAddresses: Set<FunctionAddress> { [] }
     func refresh(_ state: State, context: FeatureContext) async throws(TransportError) -> State {
         try await load(context)

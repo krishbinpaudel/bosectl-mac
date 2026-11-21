@@ -112,17 +112,20 @@ public enum PreviewFixtures {
                 return [.status(.init(4, 5), address.bytes + [flags, 0, 0] + Array(peer.name.utf8) + [0])]
             },
             .init(4, 1): { packet in
+                if packet.op == .get { return [.status(.init(4, 1), [0, 0, 3])] }
                 guard let address = BluetoothAddress(bytes: Array(packet.payload.dropFirst())) else { return [] }
                 model.update { $0.peers[address]?.connected = true }
                 return [BMAPPacket(address: .init(4, 1), op: .result)]
             },
             .init(4, 2): { packet in
+                if packet.op == .get { return [BMAPPacket(address: .init(4, 2), op: .error, payload: [5])] }
                 guard let address = BluetoothAddress(bytes: packet.payload) else { return [] }
                 model.update { $0.peers[address]?.connected = false }
                 return []
             },
+            .init(31, 6): { _ in [BMAPPacket(address: .init(31, 6), op: .error, payload: [6])] },
             .init(4, 8): { _ in [BMAPPacket(address: .init(4, 8), op: .result)] },
-            .init(7, 4): { _ in [] },
+            .init(7, 4): { packet in packet.op == .get ? [.status(.init(7, 4), [1])] : [] },
         ]
         handlers.merge(overrides) { _, override in override }
         return ScriptedDevice(handlers: handlers)

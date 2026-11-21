@@ -11,6 +11,7 @@ public struct Power: Feature {
 
     public static let id = FeatureID(rawValue: "power")
     public static let readAddresses: Set<FunctionAddress> = []
+    public static let addresses: Set<FunctionAddress> = [address]
 
     public static func make(capabilities: CapabilitySet, profile: ProductProfile) -> Power? {
         capabilities.supports(address) ? Power() : nil

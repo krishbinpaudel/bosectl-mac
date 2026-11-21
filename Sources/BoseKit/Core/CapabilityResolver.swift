@@ -80,10 +80,29 @@ public enum CapabilityResolver {
         let ordered = candidates
             .filter { $0.fblock != FunctionBlockListing.excludedBlock }
             .sorted { ($0.fblock, $0.function) < ($1.fblock, $1.function) }
-        for address in ordered where await read(correlator, address) != nil {
+        for address in ordered where await exists(correlator, address) {
             supported.insert(address)
         }
         return supported
+    }
+
+    /// Whether a plain GET shows the function exists. Some functions need a
+    /// payload or a different operator; the device then answers "invalid
+    /// data", "operator not supported" or similar, which still proves the
+    /// function is there. Only "unsupported block/function" (or silence)
+    /// means it isn't.
+    static func exists(_ correlator: RequestCorrelator, _ address: FunctionAddress) async -> Bool {
+        let request = BMAPRequest(packet: BMAPPacket(address: address, op: .get))
+        do {
+            _ = try await correlator.send(request)
+            return true
+        } catch .device(.unsupportedBlock, _), .device(.unsupportedFunction, _) {
+            return false
+        } catch .device {
+            return true
+        } catch {
+            return false
+        }
     }
 
     private static func read(_ correlator: RequestCorrelator, _ address: FunctionAddress) async -> [UInt8]? {

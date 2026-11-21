@@ -34,7 +34,8 @@ public struct ProductInfo: Feature {
     public func load(_ context: FeatureContext) async throws(TransportError) -> State {
         var name = ""
         if capabilities.supports(Self.nameAddress) {
-            name = ByteReader.cString(try await context.get(Self.nameAddress).payload[...])
+            // Layout: [header byte, UTF-8 name…]; observed header 0x00 on a 0x4083.
+            name = ByteReader.cString(try await context.get(Self.nameAddress).payload.dropFirst())
         }
         var firmware = ""
         if capabilities.supports(Self.firmwareAddress) {

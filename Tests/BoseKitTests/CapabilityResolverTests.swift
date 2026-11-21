@@ -69,6 +69,19 @@ private func resolve(_ device: ScriptedDevice, profile: ProductProfile,
         #expect(caps.addresses == [.init(2, 2)])
     }
 
+    @Test func sweepCountsFunctionsThatRejectAPlainGet() async {
+        // 4.5 needs a MAC payload and 31.1 is a START; a GET draws "invalid
+        // data" / "operator not supported", which still proves they exist.
+        let device = ScriptedDevice()
+        await device.reply(to: .init(4, 5)) { _ in [BMAPPacket(address: .init(4, 5), op: .error, payload: [6])] }
+        await device.reply(to: .init(31, 1)) { _ in [BMAPPacket(address: .init(31, 1), op: .error, payload: [5])] }
+        await device.reply(to: .init(2, 3)) { _ in [BMAPPacket(address: .init(2, 3), op: .error, payload: [4])] }
+        await device.reply(to: .init(9, 9)) { _ in [BMAPPacket(address: .init(9, 9), op: .error, payload: [3])] }
+        let caps = await resolve(device, profile: ProductProfiles.generic,
+                                 sweep: [.init(4, 5), .init(31, 1), .init(2, 3), .init(9, 9)], trustListing: false)
+        #expect(caps.addresses == [.init(4, 5), .init(31, 1)])
+    }
+
     @Test func unknownProductSweeps() async {
         let device = ScriptedDevice()
         await device.reply(to: .init(2, 2)) { _ in [.status(.init(2, 2), [50])] }

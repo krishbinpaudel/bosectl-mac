@@ -159,8 +159,10 @@ actor SnapshotRecorder {
     }
 
     @Test func performUnsupportedThrows() async throws {
-        let device = PreviewFixtures.qcHeadphones()
-        // Unknown product + no 7.4 in the sweep (Power has no read address) ⇒ Power inactive.
+        let device = PreviewFixtures.qcHeadphones(overrides: [
+            .init(7, 4): { _ in [BMAPPacket(address: .init(7, 4), op: .error, payload: [4])] },
+        ])
+        // Unknown product whose sweep finds no 7.4 ⇒ Power inactive.
         let (session, _) = await startSession(device, identity: nil)
         await #expect(throws: SessionError.featureUnavailable(Power.id)) {
             try await session.perform(Power.self) { feature, context, state throws(TransportError) in
@@ -202,6 +204,27 @@ actor SnapshotRecorder {
         #expect(await recorder.latest?[NoiseModes.self]?.current == 1)
         #expect(await recorder.latest?[NoiseModes.self]?.modes.count == 2)
         #expect(await device.writes.filter { $0.address == .init(31, 1) }.count == lists)
+    }
+
+    @Test func unknownProductFindsCommandOnlyFeaturesBySweep() async throws {
+        // Power and PairingMode have no readable state; their command
+        // addresses must still be probed so unknown products get them.
+        let device = PreviewFixtures.qcHeadphones(overrides: [
+            .init(7, 4): { packet in packet.op == .get ? [.status(.init(7, 4), [1])] : [] },
+            .init(31, 1): { packet in
+                packet.op == .get ? [BMAPPacket(address: .init(31, 1), op: .error, payload: [5])]
+                                  : [modeRecord(index: 0, name: "Quiet", cnc: 0),
+                                     BMAPPacket(address: .init(31, 1), op: .result)]
+            },
+        ])
+        let (session, recorder) = await startSession(device, identity: nil)
+        defer { withExtendedLifetime(session) {} }
+        let snapshot = try #require(await recorder.latest)
+        #expect(snapshot.capabilities?.source == .sweep)
+        #expect(snapshot.has(Power.self))
+        #expect(snapshot.has(PairingMode.self))
+        #expect(snapshot[NoiseModes.self]?.modes.map(\.name) == ["Quiet"])
+        #expect(snapshot.capabilities?.supports(.init(4, 1)) == true)
     }
 
     @Test func refreshPolicyRules() {

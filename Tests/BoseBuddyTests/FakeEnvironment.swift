@@ -17,6 +17,7 @@ final class FakeEnvironment: HeadphoneEnvironment {
 
     let state: Mutex<State>
     let model: PreviewFixtures.QCModel
+    let overrides: [FunctionAddress: ScriptedDevice.Handler]
     let connectionEvents: AsyncStream<BluetoothConnectionObserver.Event>
     let wakeEvents: AsyncStream<Void>
     private let connectionSink: AsyncStream<BluetoothConnectionObserver.Event>.Continuation
@@ -27,7 +28,9 @@ final class FakeEnvironment: HeadphoneEnvironment {
 
     init(connected: Bool = true, audio: Bool = false, paired: Bool = true,
          identity: ProductIdentity? = PreviewFixtures.qcIdentity,
-         model: PreviewFixtures.QCModel = PreviewFixtures.QCModel()) {
+         model: PreviewFixtures.QCModel = PreviewFixtures.QCModel(),
+         overrides: [FunctionAddress: ScriptedDevice.Handler] = [:]) {
+        self.overrides = overrides
         let headphones = PairedHeadphones(address: Self.headphonesAddress, name: "Bose QC Headphones",
                                           connected: connected, identity: identity)
         state = Mutex(State(paired: paired ? [headphones] : [], audio: audio))
@@ -64,7 +67,7 @@ final class FakeEnvironment: HeadphoneEnvironment {
             return state.openFailure
         }
         if let failure { throw failure }
-        let device = PreviewFixtures.qcHeadphones(model: model)
+        let device = PreviewFixtures.qcHeadphones(model: model, overrides: overrides)
         state.withLock { $0.devices.append(device) }
         return device
     }

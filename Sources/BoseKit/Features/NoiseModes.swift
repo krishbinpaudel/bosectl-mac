@@ -40,9 +40,11 @@ public struct NoiseModes: Feature {
     static let longRecordLength = 48
     static let cncOffsetLong = 38
     static let cncOffsetShort = 42
+    static let slotTypeOffset = 2
 
     public static let id = FeatureID(rawValue: "noiseModes")
     public static let readAddresses: Set<FunctionAddress> = [currentAddress]
+    public static let addresses: Set<FunctionAddress> = [currentAddress, listAddress, recordAddress]
 
     private let profile: ProductProfile
     private let listsModes: Bool
@@ -123,22 +125,26 @@ public struct NoiseModes: Feature {
     private func decodeModes(_ records: [BMAPPacket]) -> [Mode] {
         var byIndex: [Int: Mode] = [:]
         for record in records where record.address == Self.recordAddress {
-            guard let mode = Self.decodeRecord(record.payload, names: profile.defaultModeNames) else { continue }
+            guard let mode = Self.decodeRecord(record.payload, profile: profile) else { continue }
             byIndex[mode.index] = mode
         }
         return byIndex.values.sorted { $0.index < $1.index }
     }
 
-    /// Returns nil for records that are too short, unused (`0xFF`), or unnamed
-    /// user slots (index > 1). Unnamed built-in modes take the profile name.
-    static func decodeRecord(_ bytes: [UInt8], names: [Int: String]) -> Mode? {
+    /// Returns nil for records that are too short, unused (`0xFF`), unnamed
+    /// user slots (index > 1), or — where the layout says so — slots with no
+    /// mode type. Unnamed built-in modes take the profile name.
+    static func decodeRecord(_ bytes: [UInt8], profile: ProductProfile) -> Mode? {
+        let layout = profile.modeRecordLayout
         guard bytes.count >= recordMinimumLength, bytes[0] != noMode else { return nil }
+        if layout.skipsUntypedSlots, bytes[slotTypeOffset] == 0 { return nil }
         let index = Int(bytes[0])
         let name = ByteReader.cString(bytes[nameRange])
         if name.isEmpty && index > 1 { return nil }
-        let cncOffset = bytes.count >= longRecordLength ? cncOffsetLong : cncOffsetShort
+        let cncOffset = layout.cncOffset ?? (bytes.count >= longRecordLength ? cncOffsetLong : cncOffsetShort)
         let cnc = cncOffset < bytes.count ? Int(bytes[cncOffset]) : 0
-        return Mode(index: index, name: name.isEmpty ? (names[index] ?? "Mode \(index + 1)") : name, cncLevel: cnc)
+        let fallback = profile.defaultModeNames[index] ?? "Mode \(index + 1)"
+        return Mode(index: index, name: name.isEmpty ? fallback : name, cncLevel: cnc)
     }
 
     private static func isListUnavailable(_ error: TransportError) -> Bool {

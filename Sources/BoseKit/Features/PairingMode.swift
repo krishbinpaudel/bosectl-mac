@@ -12,6 +12,7 @@ public struct PairingMode: Feature {
 
     public static let id = FeatureID(rawValue: "pairingMode")
     public static let readAddresses: Set<FunctionAddress> = []
+    public static let addresses: Set<FunctionAddress> = [address]
 
     public static func make(capabilities: CapabilitySet, profile: ProductProfile) -> PairingMode? {
         capabilities.supports(address) ? PairingMode() : nil

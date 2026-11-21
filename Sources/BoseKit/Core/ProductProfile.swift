@@ -8,6 +8,23 @@ public struct ProductProfile: Sendable {
         case sidetoneRequiresEnableByte
     }
 
+    /// How this product lays out a mode record (31.6). Bytes 0 (index) and
+    /// 6..<38 (name) are common; the rest varies by product.
+    public struct ModeRecordLayout: Sendable, Equatable {
+        /// Fixed CNC byte offset, or nil for the 1.x rule (38 when the record
+        /// is ≥ 48 bytes, else 42).
+        public var cncOffset: Int?
+        /// Byte 2 holds the mode type; 0 marks an unconfigured slot.
+        public var skipsUntypedSlots: Bool
+
+        public static let legacy = ModeRecordLayout(cncOffset: nil, skipsUntypedSlots: false)
+
+        public init(cncOffset: Int?, skipsUntypedSlots: Bool) {
+            self.cncOffset = cncOffset
+            self.skipsUntypedSlots = skipsUntypedSlots
+        }
+    }
+
     public var identity: ProductIdentity?
     public var displayName: String
     /// RFCOMM channels to try after the advertised Serial Port channel.
@@ -16,17 +33,20 @@ public struct ProductProfile: Sendable {
     public var seedCapabilities: Set<FunctionAddress>
     public var eqBandNames: [Int: String]
     public var defaultModeNames: [Int: String]
+    public var modeRecordLayout: ModeRecordLayout
     public var quirks: Set<Quirk>
 
     public init(identity: ProductIdentity?, displayName: String, preferredChannels: [UInt8],
                 seedCapabilities: Set<FunctionAddress>, eqBandNames: [Int: String],
-                defaultModeNames: [Int: String], quirks: Set<Quirk>) {
+                defaultModeNames: [Int: String], modeRecordLayout: ModeRecordLayout = .legacy,
+                quirks: Set<Quirk>) {
         self.identity = identity
         self.displayName = displayName
         self.preferredChannels = preferredChannels
         self.seedCapabilities = seedCapabilities
         self.eqBandNames = eqBandNames
         self.defaultModeNames = defaultModeNames
+        self.modeRecordLayout = modeRecordLayout
         self.quirks = quirks
     }
 }
@@ -37,7 +57,7 @@ public enum ProductProfiles {
         return known.first { $0.identity == identity } ?? generic
     }
 
-    public static let known: [ProductProfile] = [qcHeadphones2023]
+    public static let known: [ProductProfile] = [qcHeadphones2023, qc2Headphones]
 
     private static let standardEQBandNames = [0: "Bass", 1: "Mid", 2: "Treble"]
     private static let standardModeNames = [0: "Quiet", 1: "Aware", 2: "Immersion", 3: "Cinema"]
@@ -69,6 +89,30 @@ public enum ProductProfiles {
         ],
         eqBandNames: standardEQBandNames,
         defaultModeNames: standardModeNames,
+        quirks: [.sidetoneRequiresEnableByte]
+    )
+
+    /// Product 0x4083, which reports itself as "Bose QC 2 HP" (0.15).
+    /// Seed: functions that answered in docs/devices/probe-*.json (firmware
+    /// 10.12.14), counting "operator not supported" / "invalid data" replies as
+    /// present. No charging state (2.3 is unsupported). Control on RFCOMM channel 2.
+    public static let qc2Headphones = ProductProfile(
+        identity: ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x4083),
+        displayName: "Bose QC 2 Headphones",
+        preferredChannels: [2, 8, 9],
+        seedCapabilities: [
+            .init(0, 5),                                // firmware version
+            .init(1, 2), .init(1, 7), .init(1, 10), .init(1, 11), // name, EQ, multipoint, sidetone
+            .init(2, 2),                                // battery
+            .init(4, 1), .init(4, 2), .init(4, 4), .init(4, 5), .init(4, 8), // peers, pairing
+            .init(5, 1),                                // audio source
+            .init(7, 4),                                // power
+            .init(31, 1), .init(31, 3), .init(31, 6),   // audio modes
+        ],
+        eqBandNames: standardEQBandNames,
+        defaultModeNames: standardModeNames,
+        // Captured records: CNC at byte 42; slots 4–10 are typeless "None" placeholders.
+        modeRecordLayout: ProductProfile.ModeRecordLayout(cncOffset: 42, skipsUntypedSlots: true),
         quirks: [.sidetoneRequiresEnableByte]
     )
 }

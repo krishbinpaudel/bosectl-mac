@@ -98,3 +98,30 @@ private func loadModes(_ records: [BMAPPacket], current: UInt8 = 0) async throws
         #expect(feature.reduce(state, notification: .status(.init(31, 3), [1]))?.current == 1)
     }
 }
+
+/// Records captured from a 0x4083 (docs/devices, `bose-probe session --trace`).
+private func hexRecord(_ text: String) -> [UInt8] {
+    text.split(separator: " ").map { UInt8($0, radix: 16)! }
+}
+
+@Suite struct QC2ModeRecordTests {
+    let profile = ProductProfiles.qc2Headphones
+    let aware = hexRecord("01 00 02 00 00 01 41 77 61 72 65 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 02 0a 00 00 00 00 01")
+    let quiet = hexRecord("00 00 01 00 00 01 51 75 69 65 74 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01")
+    let unused = hexRecord("04 00 00 01 00 00 4e 6f 6e 65 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 1d 0a 00 00 01 00 01")
+
+    @Test func cncLevelReadFromProfileOffset() {
+        #expect(NoiseModes.decodeRecord(aware, profile: profile) == .init(index: 1, name: "Aware", cncLevel: 10))
+        #expect(NoiseModes.decodeRecord(quiet, profile: profile) == .init(index: 0, name: "Quiet", cncLevel: 0))
+    }
+
+    @Test func unconfiguredSlotsAreSkipped() {
+        #expect(NoiseModes.decodeRecord(unused, profile: profile) == nil)
+    }
+
+    @Test func legacyLayoutUnchangedForQCHeadphones() {
+        // 0x4075 keeps the 1.x rule: CNC at 38 for 48-byte records, no slot-type check.
+        let legacy = ProductProfiles.qcHeadphones2023
+        #expect(NoiseModes.decodeRecord(modeRecord(index: 1, name: "Aware", cnc: 10).payload, profile: legacy)?.cncLevel == 10)
+    }
+}

@@ -187,9 +187,10 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
     }
 
     @Test func failedPowerOffKeepsTheLink() async {
-        // Unknown product: Power has no readable address, so the sweep can't
-        // find it and the command fails with featureUnavailable.
-        let env = FakeEnvironment(identity: nil)
+        // Unknown product whose sweep finds no 7.4: the command fails with featureUnavailable.
+        let env = FakeEnvironment(identity: nil, overrides: [
+            .init(7, 4): { _ in [BMAPPacket(address: .init(7, 4), op: .error, payload: [4])] },
+        ])
         let (model, coordinator) = makeApp(env)
         coordinator.start()
         #expect(await ready(coordinator))

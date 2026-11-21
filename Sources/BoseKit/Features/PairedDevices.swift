@@ -52,6 +52,7 @@ public struct PairedDevices: Feature {
 
     public static let id = FeatureID(rawValue: "pairedDevices")
     public static let readAddresses: Set<FunctionAddress> = [listAddress, infoAddress]
+    public static let addresses: Set<FunctionAddress> = [listAddress, infoAddress, connectAddress, disconnectAddress]
 
     public static func make(capabilities: CapabilitySet, profile: ProductProfile) -> PairedDevices? {
         capabilities.supportsAll(readAddresses) ? PairedDevices() : nil
