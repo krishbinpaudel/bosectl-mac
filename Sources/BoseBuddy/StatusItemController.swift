@@ -22,7 +22,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         if let button = item.button {
             button.image = Self.menuIcon()
             button.imagePosition = .imageLeading
-            button.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium)
             button.target = self
             button.action = #selector(toggle)
             button.toolTip = "BoseBuddy"
@@ -74,23 +73,41 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     private func render() {
         guard let button = item.button else { return }
-        let attached = model.coordinator.session != nil
-        let battery = model.snapshot?[Battery.self]
-        button.appearsDisabled = !attached
-        if attached, model.preferences.showBatteryInMenuBar, let battery {
-            button.title = " \(battery.percent)%"
-        } else {
-            button.title = ""
-        }
-        button.setAccessibilityLabel(attached ? "BoseBuddy, connected" : "BoseBuddy, not connected")
+        let status = MenuBarStatus(attached: model.coordinator.session != nil,
+                                   battery: model.snapshot?[Battery.self],
+                                   showBattery: model.preferences.showBatteryInMenuBar)
+        button.appearsDisabled = status.dimmed
+        button.attributedTitle = Self.title(for: status)
+        button.setAccessibilityLabel(status.accessibilityLabel)
     }
 
-    /// The Bose mark as a template image, so macOS tints it for the menu bar.
+    /// Battery text in the menu bar font, red when low, with a bolt when charging.
+    /// Plain text is left uncoloured so macOS tints it for light and dark menu bars.
+    private static func title(for status: MenuBarStatus) -> NSAttributedString {
+        guard let text = status.batteryText else { return NSAttributedString(string: "") }
+        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize - 1, weight: .medium)
+        var attributes: [NSAttributedString.Key: Any] = [.font: font, .baselineOffset: 0.5]
+        if status.isLow { attributes[.foregroundColor] = NSColor.systemRed }
+        let title = NSMutableAttributedString(string: " " + text, attributes: attributes)
+        if status.charging,
+           let bolt = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: "charging")?
+               .withSymbolConfiguration(.init(pointSize: font.pointSize - 3, weight: .bold)) {
+            bolt.isTemplate = true
+            let attachment = NSTextAttachment()
+            attachment.image = bolt
+            title.append(NSAttributedString(string: "\u{2009}"))
+            title.append(NSAttributedString(attachment: attachment))
+        }
+        return title
+    }
+
+    /// The SF Symbol headphones at menu bar size, as a template so macOS tints
+    /// it like the system's own items.
     private static func menuIcon() -> NSImage? {
-        let image = Bundle.main.image(forResource: "MenuIcon") ?? NSImage(systemSymbolName: "headphones",
-                                                                          accessibilityDescription: "BoseBuddy")
+        let configuration = NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize + 1, weight: .medium)
+        let image = NSImage(systemSymbolName: "headphones", accessibilityDescription: "BoseBuddy")?
+            .withSymbolConfiguration(configuration)
         image?.isTemplate = true
-        image?.size = NSSize(width: 18, height: 18)
         return image
     }
 }

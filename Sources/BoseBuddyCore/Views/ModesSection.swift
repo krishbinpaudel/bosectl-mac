@@ -16,7 +16,14 @@ struct ModesSection: View {
                 ProgressView().controlSize(.mini)
             } else if state?.current == nil, state?.modes.isEmpty == false {
                 // Live settings changed (e.g. Immersive Audio) so no saved mode matches.
-                Text("Custom").font(.caption).foregroundStyle(.secondary)
+                Text("Custom")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+                    .help("Your settings don't match a saved mode")
+                    .transition(.opacity)
             }
         } content: {
             if let state {
@@ -39,6 +46,7 @@ struct ModesSection: View {
                     .padding(.top, 4)
             }
         }
+        .animation(.smooth(duration: 0.25), value: state?.current)
     }
 }
 
@@ -60,6 +68,15 @@ struct NoiseCancellingRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Noise Cancelling")
+                if state.enabled {
+                    Text("\(draft.value)")
+                        .font(.callout.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText(value: Double(draft.value)))
+                        .animation(.snappy, value: draft.value)
+                        .accessibilityHidden(true)
+                }
                 Spacer(minLength: 8)
                 if busy { ProgressView().controlSize(.mini) }
                 Toggle("Noise Cancelling", isOn: Binding(
@@ -154,6 +171,7 @@ struct ModeButton: View {
         }
         .buttonStyle(.plain)
         .disabled(disabled)
+        .opacity(disabled && !selected ? 0.55 : 1)
         .animation(.smooth(duration: 0.25), value: selected)
         .accessibilityLabel(mode.name)
         .accessibilityAddTraits(selected ? .isSelected : [])

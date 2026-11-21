@@ -31,7 +31,7 @@ public struct ImmersiveAudio: Feature {
         capabilities.supports(address) ? ImmersiveAudio() : nil
     }
 
-    public var refreshPolicy: RefreshPolicy { .onDemand }
+    public var refreshPolicy: RefreshPolicy { .liveWhileWatching }
     public var loadPriority: Int { 1 }
 
     public func load(_ context: FeatureContext) async throws(TransportError) -> State {

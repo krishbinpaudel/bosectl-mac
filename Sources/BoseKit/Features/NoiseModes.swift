@@ -54,7 +54,7 @@ public struct NoiseModes: Feature {
         return NoiseModes(profile: profile, listsModes: capabilities.supports(listAddress))
     }
 
-    public var refreshPolicy: RefreshPolicy { .onDemand }
+    public var refreshPolicy: RefreshPolicy { .liveWhileWatching }
     public var loadPriority: Int { 0 }
     public var notificationAddresses: Set<FunctionAddress> { [Self.currentAddress] }
 

@@ -201,7 +201,8 @@ public actor DeviceSession {
 
     private func periodicTick(_ id: FeatureID) async {
         guard RefreshScheduler.shouldRun(id, watching: watching, menuBarBattery: menuBarBattery) else { return }
-        await load(id)
+        // A partial re-read: NoiseModes, for one, re-reads only the active mode.
+        await load(id, refreshing: true)
     }
 
     private func didClose(_ reason: String) async {

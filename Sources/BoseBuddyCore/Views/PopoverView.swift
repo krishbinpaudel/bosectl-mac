@@ -56,8 +56,10 @@ public struct PopoverView: View {
         VStack(spacing: 0) {
             if let snapshot = model.snapshot, model.coordinator.session != nil {
                 connected(snapshot)
+                    .transition(.opacity)
             } else {
                 ConnectPrompt(model: model)
+                    .transition(.opacity)
             }
             if model.preferences.showCommandTip {
                 SectionDivider()
@@ -65,6 +67,8 @@ public struct PopoverView: View {
             }
         }
         .padding(.bottom, 6)
+        .animation(.smooth(duration: 0.3), value: model.snapshot?.activeFeatures)
+        .animation(.smooth(duration: 0.3), value: model.coordinator.session == nil)
     }
 
     @ViewBuilder

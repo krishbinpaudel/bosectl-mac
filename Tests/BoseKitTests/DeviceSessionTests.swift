@@ -237,6 +237,31 @@ actor SnapshotRecorder {
         #expect(snapshot.capabilities?.supports(.init(4, 1)) == true)
     }
 
+    @Test func changesMadeOnTheHeadphonesAppearWhileWatching() async throws {
+        // The headphones don't announce button presses (e.g. the Shortcut
+        // button cycling Immersive Audio), so live settings are re-read while
+        // the panel is open.
+        let model = PreviewFixtures.QCModel()
+        let device = PreviewFixtures.qcHeadphones(model: model)
+        let (session, recorder) = await startSession(device, identity: PreviewFixtures.qc2Identity,
+                                                     interval: .milliseconds(50))
+        defer { withExtendedLifetime(session) {} }
+        await session.setWatching(true)
+        model.update { $0.liveSettings[2] = 2; $0.currentMode = 0xFF }   // pressed the Shortcut button
+        await recorder.waitUntil { $0[ImmersiveAudio.self]?.setting == .motion && $0[NoiseModes.self]?.current == nil }
+        #expect(await recorder.latest?[ImmersiveAudio.self]?.setting == .motion)
+        #expect(await recorder.latest?[NoiseModes.self]?.current == nil)
+    }
+
+    @Test func liveSettingsPollQuicklyOnlyWhileWatching() throws {
+        let caps = CapabilitySet(addresses: [.init(31, 10), .init(31, 3)], source: .seed)
+        let profile = ProductProfiles.qc2Headphones
+        #expect(try #require(ImmersiveAudio.make(capabilities: caps, profile: profile)).refreshPolicy == .periodic(.seconds(2)))
+        #expect(try #require(NoiseCancelling.make(capabilities: caps, profile: profile)).refreshPolicy == .periodic(.seconds(2)))
+        #expect(try #require(NoiseModes.make(capabilities: caps, profile: profile)).refreshPolicy == .periodic(.seconds(2)))
+        #expect(!RefreshScheduler.shouldRun(ImmersiveAudio.id, watching: false, menuBarBattery: true))
+    }
+
     @Test func refreshPolicyRules() {
         #expect(RefreshScheduler.shouldRun(Battery.id, watching: false, menuBarBattery: true))
         #expect(!RefreshScheduler.shouldRun(PairedDevices.id, watching: false, menuBarBattery: true))

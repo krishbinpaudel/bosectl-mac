@@ -191,14 +191,9 @@ public struct OnboardingView: View {
             title("You’re all set.")
             body("BoseBuddy lives in the menu bar. Click the Bose logo any time to switch devices, change modes, or connect this Mac’s audio.")
             HStack(spacing: 10) {
-                Group {
-                    if let icon = Bundle.main.image(forResource: "MenuIcon") {
-                        Image(nsImage: icon).resizable().interpolation(.high).frame(width: 22, height: 22)
-                    } else {
-                        Image(systemName: "headphones")
-                    }
-                }
-                .frame(width: 38, height: 38)
+                Image(systemName: "headphones")
+                    .font(.system(size: 16, weight: .medium))
+                    .frame(width: 38, height: 38)
                 .glassEffect(.regular, in: .rect(cornerRadius: 9))
                 Text("Look for this icon in the menu bar, next to the battery percentage.")
                     .font(.callout)

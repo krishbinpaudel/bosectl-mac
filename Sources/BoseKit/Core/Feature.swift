@@ -15,6 +15,11 @@ public enum RefreshPolicy: Sendable, Equatable {
     case periodic(Duration)
     /// Re-read when the user opens the panel or asks.
     case onDemand
+
+    /// For settings the user can change on the headphones themselves (mode,
+    /// noise cancelling, Immersive Audio) on products that don't announce
+    /// those changes: re-read every two seconds, only while the panel is open.
+    public static let liveWhileWatching: RefreshPolicy = .periodic(.seconds(2))
 }
 
 /// One device capability: its addresses, how to read its state, and how

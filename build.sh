@@ -20,7 +20,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$PRODUCT" "$BIN"
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-for resource in AppIcon.icns MenuIcon.png MenuIcon@2x.png MenuIcon@3x.png; do
+for resource in AppIcon.icns; do
   if [ -f "Resources/$resource" ]; then
     cp "Resources/$resource" "$APP/Contents/Resources/$resource"
   fi
