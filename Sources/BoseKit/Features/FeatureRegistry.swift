@@ -9,6 +9,7 @@ public enum FeatureRegistry {
         Equalizer.self,
         Sidetone.self,
         Multipoint.self,
+        PairedDevices.self,
         PairingMode.self,
         Power.self,
     ]
