@@ -141,6 +141,28 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(model.message == nil)
     }
 
+    @Test func failedConnectStillRefreshesDeviceList() async throws {
+        // The device rejects the command but its state changed anyway; the
+        // list must show what the device reports, not what we last read.
+        let model = PreviewFixtures.QCModel()
+        let env = FakeEnvironment(audio: false, model: model, overrides: [
+            .init(4, 1): { packet in
+                if packet.op == .get { return [.status(.init(4, 1), [0, 0, 3])] }
+                model.update { $0.peers[PreviewFixtures.iPad]?.connected = true }
+                return [BMAPPacket(address: .init(4, 1), op: .error, payload: [8])]
+            },
+        ])
+        let (app, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let iPad = try #require(app.snapshot?[PairedDevices.self]?.peers.first { $0.address == PreviewFixtures.iPad })
+        await app.connect(iPad)
+        #expect(app.message == .peerNoAnswer("aPad"))
+        #expect(await eventually {
+            app.snapshot?[PairedDevices.self]?.peers.first { $0.address == PreviewFixtures.iPad }?.connected == true
+        })
+    }
+
     @Test func connectMacAudioWaitsForCoreAudio() async throws {
         let env = FakeEnvironment(audio: false)
         let (model, coordinator) = makeApp(env)
@@ -243,6 +265,13 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(UserMessage.from(TransportError.device(.dataUnavailable, .init(4, 1)), peerName: "iPad") == .peerUnavailable("iPad"))
         #expect(UserMessage.from(TransportError.device(.deviceNotFound, .init(4, 1)), peerName: "iPad") == .peerNotPaired("iPad"))
         #expect(UserMessage.from(TransportError.device(.deviceBusy, .init(4, 1)), peerName: nil) == .headphonesBusy)
+    }
+
+    @Test func error13MeansMultipointIsOff() {
+        // Observed on a 0x4083: CONNECT returns 13 only while multipoint is off.
+        let message = UserMessage.from(TransportError.device(.other(13), .init(4, 1)), peerName: "iPhone")
+        #expect(message == .multipointOff("iPhone"))
+        #expect(message.text.contains("Multipoint"))
     }
 
     @Test func transportFailuresMap() {

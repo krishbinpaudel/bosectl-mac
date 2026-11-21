@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        Log.enableFileLogging()
         let preferences = Preferences()
         let environment = LiveHeadphoneEnvironment()
         let coordinator = ConnectionCoordinator(environment: environment)

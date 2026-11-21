@@ -13,6 +13,7 @@ public enum UserMessage: Equatable, Sendable {
     case peerUnavailable(String)
     case peerNoAnswer(String)
     case peerNotPaired(String)
+    case multipointOff(String)
     case couldNotConnect(String, reason: String)
     case headphonesBusy
     case couldNotDisconnect(String)
@@ -39,6 +40,8 @@ public enum UserMessage: Equatable, Sendable {
             "\(name) didn't answer. Make sure it's awake, nearby, and Bluetooth is on."
         case .peerNotPaired(let name):
             "\(name) is no longer paired with the headphones."
+        case .multipointOff(let name):
+            "Turn on Multipoint to connect \(name) alongside another device."
         case .couldNotConnect(let name, let reason):
             "Couldn't connect \(name) (\(reason))."
         case .headphonesBusy:
@@ -72,6 +75,9 @@ public enum UserMessage: Equatable, Sendable {
             case (.dataUnavailable, let name?): return .peerUnavailable(name)
             case (.temporaryFailure, let name?): return .peerNoAnswer(name)
             case (.deviceNotFound, let name?): return .peerNotPaired(name)
+            // Not in the published code table; a 0x4083 returns it for CONNECT
+            // only while multipoint is off.
+            case (.other(13), let name?): return .multipointOff(name)
             case (_, let name?): return .couldNotConnect(name, reason: describe(code))
             case (_, nil): return .generic("The headphones returned \(describe(code)).")
             }

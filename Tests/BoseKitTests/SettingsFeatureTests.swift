@@ -102,13 +102,14 @@ private let eqBytes: [UInt8] = [0xF6, 10, 0, 0, 5, 5, 0, 1, 0xF6, 10, 3, 2]
         #expect(await device.writes.last?.payload == [1, 2])
     }
 
-    @Test func multipointDecodesBit() async throws {
+    @Test func multipointDecodesBitZero() async throws {
+        // Captured on a 0x4083: 07 while on; writing [0] turns it off and reads back 06.
         let device = ScriptedDevice()
-        await device.reply(to: .init(1, 10)) { _ in [.status(.init(1, 10), [0x02])] }
+        await device.reply(to: .init(1, 10)) { _ in [.status(.init(1, 10), [0x07])] }
         let feature = try make(Multipoint.self, [.init(1, 10)])
         let context = await makeContext(device, supporting: [.init(1, 10)])
         #expect(try await feature.load(context).enabled)
-        await device.reply(to: .init(1, 10)) { _ in [.status(.init(1, 10), [0x01])] }
+        await device.reply(to: .init(1, 10)) { _ in [.status(.init(1, 10), [0x06])] }
         #expect(try await feature.load(context).enabled == false)
     }
 

@@ -6,6 +6,10 @@ public enum CompletionRule: Sendable, Equatable {
     case terminalReply
     /// Complete as soon as the write succeeds; the device does not answer.
     case noReply
+    /// Complete on the device accepting the command: `processing` or any
+    /// terminal packet at the request address. For commands whose outcome
+    /// arrives later (or never) and is confirmed by reading state back.
+    case accepted
     /// Like `terminalReply`, but packets at the listed addresses are gathered
     /// into `BMAPResponse.collected` meanwhile. If the deadline passes with at
     /// least one packet gathered, the request succeeds with what it has.

@@ -9,7 +9,10 @@ public struct Multipoint: Feature {
     }
 
     static let address = FunctionAddress(1, 10)
-    static let enabledBit: UInt8 = 0x02
+    /// Bit 0 is the setting the write controls: a 0x4083 reads 07 when on and
+    /// 06 after writing [0]. (1.x read bit 1, which stays set, so its toggle
+    /// never showed "off".)
+    static let enabledBit: UInt8 = 0x01
 
     public static let id = FeatureID(rawValue: "multipoint")
     public static let readAddresses: Set<FunctionAddress> = [address]

@@ -119,6 +119,25 @@ private func makeCorrelator(_ channel: FakeByteChannel) async -> RequestCorrelat
         #expect(await channel.writes.map { $0.payload[0] } == Array(0..<10))
     }
 
+    @Test func acceptedCompletesOnProcessing() async throws {
+        // A 0x4083 answers CONNECT (4.1 START) with `processing` and nothing more.
+        let channel = FakeByteChannel { _ in [BMAPPacket(address: .init(4, 1), op: .processing, payload: [1, 2])] }
+        let correlator = await makeCorrelator(channel)
+        let request = BMAPRequest(packet: BMAPPacket(address: .init(4, 1), op: .start), completion: .accepted,
+                                  deadline: .milliseconds(500))
+        let started = ContinuousClock.now
+        let response = try await correlator.send(request)
+        #expect(response.reply?.op == .processing)
+        #expect(ContinuousClock.now - started < .milliseconds(200))
+    }
+
+    @Test func acceptedStillSurfacesErrors() async {
+        let channel = FakeByteChannel { _ in [BMAPPacket(address: .init(4, 1), op: .error, payload: [13])] }
+        let correlator = await makeCorrelator(channel)
+        let request = BMAPRequest(packet: BMAPPacket(address: .init(4, 1), op: .start), completion: .accepted)
+        await #expect(throws: TransportError.device(.other(13), .init(4, 1))) { try await correlator.send(request) }
+    }
+
     @Test func noReplyCompletesAfterWrite() async throws {
         let channel = FakeByteChannel()
         let correlator = await makeCorrelator(channel)

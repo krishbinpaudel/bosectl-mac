@@ -79,8 +79,11 @@ public struct PairedDevices: Feature {
     /// command is accepted: the caller confirms through CoreAudio, which is
     /// the real evidence that audio is available.
     public func connect(_ peer: Peer, context: FeatureContext) async throws(TransportError) -> State {
+        // Some products answer only `processing` and never a final result
+        // (observed on 0x4083), so acceptance is enough; the read-back below
+        // is the real confirmation.
         _ = try await context.start(Self.connectAddress, [0x00] + peer.address.bytes,
-                                    deadline: Self.connectDeadline)
+                                    completion: .accepted, deadline: Self.connectDeadline)
         if !peer.isLocal {
             _ = try await context.readBack(Self.infoAddress, peer.address.bytes,
                                            deadline: Self.connectConfirmDeadline,

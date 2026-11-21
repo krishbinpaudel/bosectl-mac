@@ -5,6 +5,7 @@
 //   bose-probe get <fblock.function> [hex] one raw get
 //   bose-probe session [--trace]          connect like the app does and print what it would show
 //   bose-probe watch [seconds]            print every packet the headphones send unprompted
+//   bose-probe send <op> <f.n> <hex|-> [s]  send one packet (start/setget/set — changes state!) and print replies for s seconds
 //
 // `list`, `dump` and `get` only send `get`. `session` sends exactly what the
 // app sends on connect: reads, plus the mode-list request (31.1 START).
@@ -258,6 +259,28 @@ func watch(seconds: Int) async throws {
     printer.cancel()
 }
 
+func sendCommand(_ opText: String, _ addressText: String, payloadText: String?, seconds: Int) async throws {
+    let ops: [String: BMAPOperator] = ["start": .start, "setget": .setGet, "set": .set, "get": .get]
+    guard let op = ops[opText.lowercased()] else { throw ProbeFailure(description: "op must be start, setget, set or get") }
+    let address = try parseAddress(addressText)
+    let payload = try payloadText.map(parseHex) ?? []
+    let (_, correlator) = try await open(try await connectedHeadphones())
+    let started = ContinuousClock.now
+    let printer = Task {
+        for await packet in correlator.notifications {
+            let at = (ContinuousClock.now - started).formatted(.units(allowed: [.seconds, .milliseconds]))
+            print("  \(at)  ← \(packet.address) \(packet.op) \(hex(packet.payload))")
+        }
+    }
+    print("  → \(address) \(op) \(hex(payload))")
+    // Sent without awaiting a reply so every answer shows up in the trace.
+    _ = try await correlator.send(BMAPRequest(packet: BMAPPacket(address: address, op: op, payload: payload),
+                                              completion: .noReply))
+    try? await Task.sleep(for: .seconds(seconds))   // listening window, not a device-state wait
+    await correlator.shutdown()
+    printer.cancel()
+}
+
 let arguments = Array(CommandLine.arguments.dropFirst())
 do {
     switch arguments.first {
@@ -268,6 +291,12 @@ do {
         try await dump(to: out)
     case "watch":
         try await watch(seconds: arguments.dropFirst().first.flatMap(Int.init) ?? 30)
+    case "send" where arguments.count >= 3:
+        // send <op> <f.n> <hex|-> [seconds]
+        let rest = Array(arguments.dropFirst(3))
+        let payload = rest.first.flatMap { $0 == "-" ? nil : $0 }
+        let seconds = rest.dropFirst().first.flatMap(Int.init) ?? 10
+        try await sendCommand(arguments[1], arguments[2], payloadText: payload, seconds: seconds)
     case "session":
         try await session(trace: arguments.contains("--trace"))
     case "get" where arguments.count >= 2:

@@ -90,7 +90,7 @@ public enum PreviewFixtures {
             },
             .init(1, 10): { packet in
                 if packet.op == .setGet, let on = packet.payload.first { model.update { $0.multipoint = on != 0 } }
-                return [.status(.init(1, 10), [model.read(\.multipoint) ? 0x03 : 0x01])]
+                return [.status(.init(1, 10), [model.read(\.multipoint) ? 0x07 : 0x06])]
             },
             .init(1, 11): { packet in
                 if packet.op == .setGet, packet.payload.count == 2 { model.update { $0.sidetone = packet.payload[1] } }

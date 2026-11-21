@@ -130,6 +130,21 @@ final class PeerTable: Sendable {
         #expect(connects.map(\.payload) == [[0x00] + pad.bytes])
     }
 
+    @Test func connectAcceptedByProcessingThenConfirmed() async throws {
+        let table = PeerTable([pad: peerInfo(pad, name: "aPad")])
+        let device = await device(table, order: [pad])
+        await device.reply(to: .init(4, 1)) { _ in
+            table.set(pad, peerInfo(pad, connected: true, name: "aPad"))
+            return [BMAPPacket(address: .init(4, 1), op: .processing, payload: pad.bytes)]
+        }
+        let context = await makeContext(device, supporting: peerAddresses)
+        let target = Peer(address: pad, name: "aPad", connected: false, isLocal: false, isBoseProduct: false)
+        let started = ContinuousClock.now
+        let state = try await feature().connect(target, context: context)
+        #expect(state.peers.first?.connected == true)
+        #expect(ContinuousClock.now - started < .seconds(2))
+    }
+
     @Test func connectDeviceErrorSurfaces() async throws {
         let device = ScriptedDevice()
         await device.reply(to: .init(4, 1)) { _ in [BMAPPacket(address: .init(4, 1), op: .error, payload: [8])] }

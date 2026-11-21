@@ -277,6 +277,8 @@ public final class AppModel {
             }
             await session.refresh([AudioSource.id])
         }
+        // On failure the device may still have changed; show what it reports.
+        if message != nil { await coordinator.session?.refresh([PairedDevices.id, AudioSource.id]) }
     }
 
     /// Disconnects `peer`. Returns false, with a message, on failure.
@@ -304,6 +306,7 @@ public final class AppModel {
         } catch {
             message = UserMessage.from(error, peerName: peer.displayName)
         }
+        await session.refresh([PairedDevices.id, AudioSource.id])
         Log.record("Disconnect \(peer.displayName) failed: \(message?.text ?? "")", to: Log.ui, level: .error)
         return false
     }

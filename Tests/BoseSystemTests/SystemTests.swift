@@ -43,6 +43,11 @@ private func scratchURL() -> URL {
 }
 
 @Suite struct FileLogSinkTests {
+    @Test func appLogFileIsOptIn() {
+        // Library code and tests must not write the user's log unless the app enables it.
+        #expect(Log.writesFile == false)
+    }
+
     @Test func fileSinkTail() {
         let sink = FileLogSink(url: scratchURL(), maxBytes: 10_000)
         for index in 1...5 { sink.write("line \(index)") }

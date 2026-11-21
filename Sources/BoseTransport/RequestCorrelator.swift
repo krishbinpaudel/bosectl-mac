@@ -194,7 +194,11 @@ public actor RequestCorrelator {
                 finish(id, .success(BMAPResponse(reply: packet, collected: current.collected)))
                 return
             case .processing:
-                extendDeadline(of: current)
+                if request.completion == .accepted {
+                    finish(id, .success(BMAPResponse(reply: packet, collected: current.collected)))
+                } else {
+                    extendDeadline(of: current)
+                }
                 return
             case .set, .get, .setGet, .start:
                 break

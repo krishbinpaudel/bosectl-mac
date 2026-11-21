@@ -20,6 +20,12 @@ public enum Log {
         Logger(subsystem: subsystem, category: "feature.\(id.rawValue)")
     }
 
+    /// Whether `record` also appends to the shareable file. Off by default so
+    /// tests and tools never touch the user's log; the app turns it on at launch.
+    public static var writesFile: Bool { fileEnabled.load(ordering: .relaxed) }
+    public static func enableFileLogging() { fileEnabled.store(true, ordering: .relaxed) }
+    private static let fileEnabled = Atomic<Bool>(false)
+
     public static let file = FileLogSink(
         url: FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Logs/BoseBuddy.log")
@@ -28,7 +34,7 @@ public enum Log {
     /// Logs to unified logging and appends to the shareable file.
     public static func record(_ message: String, to logger: Logger = system, level: OSLogType = .default) {
         logger.log(level: level, "\(message, privacy: .public)")
-        file.write(message)
+        if writesFile { file.write(message) }
     }
 }
 
