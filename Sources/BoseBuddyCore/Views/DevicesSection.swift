@@ -18,17 +18,17 @@ struct DevicesSection: View {
 
     var body: some View {
         PanelSection("Devices") {
-            Text("\(model.audioSlotsInUse.count) of \(PeerSwitchPolicy.audioSlots)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .help("Audio connections in use")
+            HStack(spacing: 10) {
+                Text("\(model.audioSlotsInUse.count) of \(PeerSwitchPolicy.audioSlots)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .help("Audio connections in use")
+                if let multipoint = snapshot[Multipoint.self] {
+                    MultipointToggle(model: model, enabled: multipoint.enabled)
+                }
+            }
         } content: {
             VStack(spacing: 2) {
-                // First: it decides how many of the devices below can connect.
-                if let multipoint = snapshot[Multipoint.self] {
-                    MultipointRow(model: model, enabled: multipoint.enabled)
-                        .padding(.bottom, 4)
-                }
                 if let prompt = model.pendingSwitch {
                     SwitchPrompt(model: model, prompt: prompt)
                         .padding(.bottom, 6)
@@ -83,29 +83,25 @@ struct DisconnectedToggle: View {
     }
 }
 
-struct MultipointRow: View {
+/// Compact switch beside the Devices heading: it decides how many of the
+/// devices below can hold an audio connection at once.
+struct MultipointToggle: View {
     let model: AppModel
     let enabled: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "point.3.connected.trianglepath.dotted")
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(Color.primary.opacity(0.1)))
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Multipoint")
-                Text("Stay connected to two devices").font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 6)
+        HStack(spacing: 6) {
+            Text("Multipoint")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Toggle("Multipoint", isOn: Binding(get: { enabled }, set: { value in Task { await model.setMultipoint(value) } }))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.small)
+                .controlSize(.mini)
                 .disabled(model.pending.contains(.multipoint))
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .help("Stay connected to two devices at once")
+        .accessibilityElement(children: .combine)
     }
 }
 
