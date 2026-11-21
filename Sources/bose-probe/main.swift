@@ -5,6 +5,7 @@
 //   bose-probe get <fblock.function> [hex] one raw get
 //   bose-probe session [--trace]          connect like the app does and print what it would show
 //   bose-probe watch [seconds]            print every packet the headphones send unprompted
+//   bose-probe diff [dump.json]           read everything, wait for you to change a setting, show what changed
 //   bose-probe send <op> <f.n> <hex|-> [s]  send one packet (start/setget/set — changes state!) and print replies for s seconds
 //
 // `list`, `dump` and `get` only send `get`. `session` sends exactly what the
@@ -281,6 +282,51 @@ func sendCommand(_ opText: String, _ addressText: String, payloadText: String?, 
     printer.cancel()
 }
 
+func diff(dumpPath: String?) async throws {
+    let path = try dumpPath ?? latestDump()
+    let report = try JSONDecoder().decode(DumpReport.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+    let addresses = report.responses.filter { $0.value.op == "status" }.keys
+        .compactMap { try? parseAddress($0) }
+        .sorted { ($0.fblock, $0.function) < ($1.fblock, $1.function) }
+    let (_, correlator) = try await open(try await connectedHeadphones())
+
+    func readAll() async -> [FunctionAddress: String] {
+        var values: [FunctionAddress: String] = [:]
+        for address in addresses {
+            if let reply = await get(correlator, address) { values[address] = "\(reply.op) \(hex(reply.payload))" }
+        }
+        return values
+    }
+
+    print("Reading \(addresses.count) functions…")
+    let before = await readAll()
+    print("Now change ONE setting on the headphones (or in the Bose app), then press Return.")
+    _ = readLine()
+    let after = await readAll()
+    await correlator.shutdown()
+
+    var changed = 0
+    for address in addresses where before[address] != after[address] {
+        changed += 1
+        print("  \(address)")
+        print("    before: \(before[address] ?? "-")")
+        print("    after:  \(after[address] ?? "-")")
+    }
+    print(changed == 0 ? "Nothing changed." : "\(changed) function(s) changed.")
+}
+
+func latestDump() throws -> String {
+    let folder = URL(fileURLWithPath: "docs/devices")
+    let dumps = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]))?
+        .filter { $0.pathExtension == "json" } ?? []
+    guard let latest = dumps.max(by: {
+        let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        return a < b
+    }) else { throw ProbeFailure(description: "no dump in docs/devices; run `make probe` first") }
+    return latest.path
+}
+
 let arguments = Array(CommandLine.arguments.dropFirst())
 do {
     switch arguments.first {
@@ -289,6 +335,8 @@ do {
     case "dump":
         let out = arguments.firstIndex(of: "--out").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
         try await dump(to: out)
+    case "diff":
+        try await diff(dumpPath: arguments.dropFirst().first)
     case "watch":
         try await watch(seconds: arguments.dropFirst().first.flatMap(Int.init) ?? 30)
     case "send" where arguments.count >= 3:
@@ -302,7 +350,7 @@ do {
     case "get" where arguments.count >= 2:
         try await single(arguments[1], payloadText: arguments.count > 2 ? arguments[2] : nil)
     default:
-        print("usage: bose-probe list | dump [--out <path>] | get <fblock.function> [hex] | session [--trace] | watch [seconds]")
+        print("usage: bose-probe list | dump [--out <path>] | get <fblock.function> [hex] | session [--trace] | watch [seconds] | diff [dump.json]")
         exit(64)
     }
 } catch {

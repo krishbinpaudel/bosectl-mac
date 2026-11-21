@@ -10,6 +10,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let model: AppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
+    /// Watches clicks in other apps while the panel is open. `.transient`
+    /// alone relies on BoseBuddy being the active app, and since macOS 14
+    /// `NSApp.activate()` is only a request, so the panel could stay open.
+    private var outsideClickMonitor: Any?
 
     init(model: AppModel, actions: PopoverActions) {
         self.model = model
@@ -37,6 +41,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         guard let button = item.button, !popover.isShown else { return }
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
+            [weak self] _ in
+            MainActor.assumeIsolated { self?.popover.performClose(nil) }
+        }
         model.popoverOpened()
     }
 
@@ -49,6 +58,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
+        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
+        outsideClickMonitor = nil
         model.popoverClosed()
     }
 
