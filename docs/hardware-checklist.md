@@ -46,9 +46,9 @@ Mark each item ✅ / ❌ and note anything odd.
     switches within about a second. (If it lags ~3 s, the mode list isn't
     sending a terminal reply; note it.)
 17. **Probe.** `make probe` with the headphones connected; commit the JSON
-    under `docs/devices/`. Check `discoveryRaw["0.2"]` against the listing
-    format in `CapabilityResolver.swift` before setting
-    `FunctionBlockListing.isVerified`.
+    under `docs/devices/`. For a new product, check that the blocks decoded
+    from `discoveryRaw["0.2"]` match the blocks whose `N.1` reply isn't
+    error 03 (see `FunctionBlockListing`).
 18. **Noise cancelling.** Toggle it off and on; drag strength Less → More and
     hear the difference. The number follows the slider.
 19. **Immersive Audio.** Off / Still / Motion each audibly change the sound.

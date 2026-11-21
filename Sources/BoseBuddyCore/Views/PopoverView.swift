@@ -79,7 +79,7 @@ public struct PopoverView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Panel.inset)
         }
-        if snapshot.has(NoiseModes.self) {
+        if snapshot.has(NoiseModes.self) || snapshot.has(ClassicNoiseCancelling.self) {
             SectionDivider()
             ModesSection(model: model, snapshot: snapshot)
         }

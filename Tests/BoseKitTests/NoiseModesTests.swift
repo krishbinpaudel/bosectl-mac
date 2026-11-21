@@ -119,6 +119,20 @@ private func hexRecord(_ text: String) -> [UInt8] {
         #expect(NoiseModes.decodeRecord(unused, profile: profile) == nil)
     }
 
+    @Test func unknownProductDetectsTheTypedLayout() async throws {
+        // An unrecognised product sending QC 2 style records: CNC from byte 42,
+        // placeholder slots dropped.
+        let modes = NoiseModes.decodeModes([.status(.init(31, 6), quiet), .status(.init(31, 6), aware),
+                                            .status(.init(31, 6), unused)], profile: ProductProfiles.generic)
+        #expect(modes == [.init(index: 0, name: "Quiet", cncLevel: 0), .init(index: 1, name: "Aware", cncLevel: 10)])
+    }
+
+    @Test func unknownProductKeepsTheLegacyLayoutForUntypedRecords() {
+        let records = [modeRecord(index: 0, name: "Quiet", cnc: 0), modeRecord(index: 1, name: "Aware", cnc: 10)]
+        let modes = NoiseModes.decodeModes(records, profile: ProductProfiles.generic)
+        #expect(modes.map(\.cncLevel) == [0, 10])
+    }
+
     @Test func legacyLayoutUnchangedForQCHeadphones() {
         // 0x4075 keeps the 1.x rule: CNC at 38 for 48-byte records, no slot-type check.
         let legacy = ProductProfiles.qcHeadphones2023

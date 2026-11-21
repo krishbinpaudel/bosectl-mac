@@ -14,6 +14,7 @@ public enum PendingAction: Hashable, Sendable {
     case multipoint
     case immersive
     case cancelling
+    case classicCancelling
     case shortcut
     case pairing
     case peer(BluetoothAddress)
@@ -146,6 +147,14 @@ public final class AppModel {
                 try await feature.set(enabled: enabled, context: context)
             }
             await session.refresh([NoiseModes.id])
+        }
+    }
+
+    public func setClassicNoiseCancelling(_ level: ClassicNoiseCancelling.Level) async {
+        await run(.classicCancelling) { session in
+            try await session.perform(ClassicNoiseCancelling.self) { feature, context, _ throws(TransportError) in
+                try await feature.set(level, context: context)
+            }
         }
     }
 

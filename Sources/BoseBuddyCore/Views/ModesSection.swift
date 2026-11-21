@@ -37,6 +37,9 @@ struct ModesSection: View {
                     }
                 }
             }
+            if let classic = snapshot[ClassicNoiseCancelling.self] {
+                ClassicNoiseCancellingRow(model: model, level: classic.level)
+            }
             if let cancelling = snapshot[NoiseCancelling.self] {
                 NoiseCancellingRow(model: model, state: cancelling)
                     .padding(.top, 4)
@@ -131,6 +134,36 @@ struct ImmersiveAudioRow: View {
             .pickerStyle(.segmented)
             .frame(maxWidth: .infinity)
             .disabled(model.pending.contains(.immersive))
+        }
+    }
+}
+
+/// Off / Low / High, for the QC35 family (no noise-control modes).
+struct ClassicNoiseCancellingRow: View {
+    let model: AppModel
+    let level: ClassicNoiseCancelling.Level
+
+    private static let labels: [(level: ClassicNoiseCancelling.Level, title: String)] = [
+        (.off, "Off"), (.low, "Low"), (.high, "High"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Noise Cancelling")
+                Spacer(minLength: 8)
+                if model.pending.contains(.classicCancelling) { ProgressView().controlSize(.mini) }
+            }
+            Picker("Noise Cancelling", selection: Binding(
+                get: { level },
+                set: { value in Task { await model.setClassicNoiseCancelling(value) } }
+            )) {
+                ForEach(Self.labels, id: \.level) { Text($0.title).tag($0.level) }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(maxWidth: .infinity)
+            .disabled(model.pending.contains(.classicCancelling))
         }
     }
 }

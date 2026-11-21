@@ -4,13 +4,13 @@ import BMAP
 /// Writes are only ever sent to addresses in this set.
 public struct CapabilitySet: Sendable, Equatable, Codable {
     public enum Source: String, Sendable, Codable {
-        /// Reported by the device's function-block listing.
-        case discovered
-        /// The product profile's seed; discovery was unavailable.
+        /// The product profile's seed (known product).
         case seed
-        /// Seed and discovery combined (known product).
-        case seedPlusDiscovered
-        /// Read-only probe of known feature addresses (unknown product).
+        /// Read-only probe of known feature addresses, limited to the blocks
+        /// the device lists as present (unknown product).
+        case listedSweep
+        /// Read-only probe of every known feature address; the device gave
+        /// no block listing (unknown product).
         case sweep
     }
 

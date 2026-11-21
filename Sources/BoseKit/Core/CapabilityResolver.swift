@@ -1,31 +1,27 @@
 import BMAP
 import BoseTransport
 
-/// Decoder for the device's function-block listing.
+/// Decoder for the device's function-block listing (0.2).
 ///
-/// UNVERIFIED FORMAT: assumed to be a little-endian bitmask where bit `n` of
-/// byte `n / 8` marks block (or function) `n` as supported. The `bose-probe`
-/// dump for each product is the evidence that confirms or corrects this.
+/// Verified on a QC 2 (0x4083): `87 cc 23 ff` is one big-endian number whose
+/// bit `n` marks block `n`. Each set bit's block answered a GET as present
+/// and each clear bit's block answered "unsupported block", 31 of 31
+/// (docs/devices/probe-1795234350.json). Blocks don't list their functions:
+/// function 0 is a version string and function 1 is block-specific.
 public enum FunctionBlockListing {
     /// Address listing supported function blocks.
     public static let blocksAddress = FunctionAddress(0, 2)
-    /// Function within each block that lists that block's functions.
-    public static let functionsInBlock: UInt8 = 1
     /// Firmware update. Never queried, never written.
     public static let excludedBlock: UInt8 = 3
-    /// Whether `decode` has been confirmed against a real device's dump.
-    /// Until then the app does not use the listing at all: known products use
-    /// their seed and unknown products the read-only sweep. `bose-probe`
-    /// still records the raw listing so it can be verified.
-    public static let isVerified = false
 
     public static func decode(_ payload: [UInt8]) throws(DecodeError) -> Set<UInt8> {
         var members: Set<UInt8> = []
-        for (byteIndex, byte) in payload.enumerated() {
+        for (byteIndex, byte) in payload.reversed().enumerated() {
             for bit in 0..<8 where byte & (1 << bit) != 0 {
                 let member = byteIndex * 8 + bit
                 guard member <= Int(UInt8.max) else {
-                    throw DecodeError(address: blocksAddress, offset: byteIndex, reason: "member \(member) out of range")
+                    throw DecodeError(address: blocksAddress, offset: payload.count - 1 - byteIndex,
+                                      reason: "block \(member) out of range")
                 }
                 members.insert(UInt8(member))
             }
@@ -36,45 +32,30 @@ public enum FunctionBlockListing {
 
 /// Works out which BMAP functions the connected device supports (spec §10.2).
 public enum CapabilityResolver {
-    /// - Known product: seed ∪ discovered. The union, rather than letting
-    ///   discovery replace the seed, means an unverified listing decoder can
-    ///   only add capabilities, never remove features that are known to work.
-    /// - Unknown product: discovered, else a read-only `get` sweep.
+    /// - Known product: the profile's seed, which lists what has been
+    ///   verified on that product.
+    /// - Unknown product: a read-only `get` sweep of every address a feature
+    ///   could use, skipping blocks the device's listing says it lacks.
     ///
     /// Only `get` is sent, so resolution never changes device state.
     public static func resolve(correlator: RequestCorrelator, profile: ProductProfile,
-                               knownProduct: Bool, sweepAddresses: Set<FunctionAddress>,
-                               trustListing: Bool = FunctionBlockListing.isVerified) async -> CapabilitySet {
-        let discovered = trustListing ? await discover(correlator) : nil
-
+                               knownProduct: Bool, sweepAddresses: Set<FunctionAddress>) async -> CapabilitySet {
         if knownProduct {
-            guard let discovered else {
-                return CapabilitySet(addresses: profile.seedCapabilities, source: .seed)
-            }
-            return CapabilitySet(addresses: profile.seedCapabilities.union(discovered), source: .seedPlusDiscovered)
+            return CapabilitySet(addresses: profile.seedCapabilities, source: .seed)
         }
-
-        if let discovered, !discovered.isEmpty {
-            return CapabilitySet(addresses: discovered, source: .discovered)
+        guard let blocks = await listedBlocks(correlator) else {
+            return CapabilitySet(addresses: await sweep(correlator, sweepAddresses), source: .sweep)
         }
-        return CapabilitySet(addresses: await sweep(correlator, sweepAddresses), source: .sweep)
+        let candidates = sweepAddresses.filter { blocks.contains($0.fblock) }
+        return CapabilitySet(addresses: await sweep(correlator, candidates), source: .listedSweep)
     }
 
-    /// Function-block listing, or nil if the device doesn't provide one.
-    static func discover(_ correlator: RequestCorrelator) async -> Set<FunctionAddress>? {
-        guard let listing = await read(correlator, FunctionBlockListing.blocksAddress),
-              let blocks = try? FunctionBlockListing.decode(listing) else { return nil }
-
-        var addresses: Set<FunctionAddress> = []
-        for block in blocks.sorted() where block != FunctionBlockListing.excludedBlock {
-            let address = FunctionAddress(block, FunctionBlockListing.functionsInBlock)
-            guard let payload = await read(correlator, address),
-                  let functions = try? FunctionBlockListing.decode(payload) else { continue }
-            for function in functions { addresses.insert(FunctionAddress(block, function)) }
-        }
-        return addresses
+    /// The blocks the device lists, or nil if it doesn't provide a listing.
+    static func listedBlocks(_ correlator: RequestCorrelator) async -> Set<UInt8>? {
+        guard let listing = await read(correlator, FunctionBlockListing.blocksAddress), !listing.isEmpty,
+              let blocks = try? FunctionBlockListing.decode(listing), !blocks.isEmpty else { return nil }
+        return blocks
     }
-
     static func sweep(_ correlator: RequestCorrelator, _ candidates: Set<FunctionAddress>) async -> Set<FunctionAddress> {
         var supported: Set<FunctionAddress> = []
         let ordered = candidates

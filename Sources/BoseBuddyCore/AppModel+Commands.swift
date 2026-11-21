@@ -76,6 +76,11 @@ public extension AppModel {
             try throwIfFailed()
             return "Noise cancelling is \(enabled ? "on" : "off")."
         }
+        if snapshot.has(ClassicNoiseCancelling.self) {
+            await setClassicNoiseCancelling(enabled ? .high : .off)
+            try throwIfFailed()
+            return "Noise cancelling is \(enabled ? "on" : "off")."
+        }
         let modes = try modesOrThrow()
         guard let mode = CommandResolver.ancMode(enabled: enabled, in: modes) else {
             throw .unavailable("switching noise cancelling \(enabled ? "on" : "off")")

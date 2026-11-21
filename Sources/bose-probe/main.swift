@@ -137,7 +137,7 @@ func dump(to path: String?) async throws {
             let address = FunctionAddress(block, function)
             guard let reply = await get(correlator, address) else { continue }
             responses[address.description] = .init(op: "\(reply.op)", payload: hex(reply.payload))
-            if function == FunctionBlockListing.functionsInBlock {
+            if function == 1 {   // Kept in the dump: evidence for how blocks answer.
                 discoveryRaw[address.description] = "\(reply.op) \(hex(reply.payload))"
             }
         }

@@ -3,6 +3,7 @@ import BoseKit
 import BoseSystem
 import BoseTransport
 import Foundation
+import Synchronization
 import Testing
 @testable import BoseBuddyCore
 
@@ -323,6 +324,47 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         await model.rename(to: "   ")
         #expect(model.headphonesName == before)
         #expect(model.message == nil)
+    }
+
+    /// An unrecognised QC35-style product: 1.6 noise cancelling, no 31.x block.
+    private func classicEnvironment() -> FakeEnvironment {
+        let level = Mutex<UInt8>(1)
+        var overrides: [FunctionAddress: ScriptedDevice.Handler] = [
+            .init(1, 6): { packet in
+                if packet.op == .setGet, let first = packet.payload.first { level.withLock { $0 = first } }
+                return [.status(.init(1, 6), [level.withLock { $0 }, 0x0B])]
+            },
+            // No function-block listing, as on older products.
+            .init(0, 2): { _ in [BMAPPacket(address: .init(0, 2), op: .error, payload: [4])] },
+        ]
+        for function: UInt8 in [1, 3, 6, 10] {
+            overrides[.init(31, function)] = { _ in [BMAPPacket(address: .init(31, function), op: .error, payload: [3])] }
+        }
+        return FakeEnvironment(identity: ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x4020),
+                               overrides: overrides)
+    }
+
+    @Test func classicProductGetsOffLowHigh() async {
+        let env = classicEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        #expect(model.snapshot?[ClassicNoiseCancelling.self]?.level == .high)
+        #expect(model.snapshot?.has(NoiseModes.self) == false)
+        await model.setClassicNoiseCancelling(.low)
+        #expect(model.message == nil)
+        #expect(await eventually { model.snapshot?[ClassicNoiseCancelling.self]?.level == .low })
+    }
+
+    @Test func ancCommandUsesClassicControl() async throws {
+        let env = classicEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        _ = try await model.setNoiseCancellation(false)
+        #expect(await eventually { model.snapshot?[ClassicNoiseCancelling.self]?.level == .off })
+        _ = try await model.setNoiseCancellation(true)
+        #expect(await eventually { model.snapshot?[ClassicNoiseCancelling.self]?.level == .high })
     }
 
     @Test func immersiveChangeRereadsCurrentMode() async {

@@ -42,7 +42,7 @@ import Testing
     }
 
     @Test func capabilitySetQueries() {
-        let set = CapabilitySet(addresses: [.init(2, 2), .init(2, 3)], source: .discovered)
+        let set = CapabilitySet(addresses: [.init(2, 2), .init(2, 3)], source: .sweep)
         #expect(set.supports(.init(2, 2)))
         #expect(!set.supports(.init(1, 7)))
         #expect(set.supportsAll([.init(2, 2), .init(2, 3)]))

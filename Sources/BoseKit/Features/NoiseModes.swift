@@ -122,10 +122,14 @@ public struct NoiseModes: Feature {
          Mode(index: 1, name: profile.defaultModeNames[1] ?? "Aware", cncLevel: 10)]
     }
 
-    private func decodeModes(_ records: [BMAPPacket]) -> [Mode] {
+    private func decodeModes(_ records: [BMAPPacket]) -> [Mode] { Self.decodeModes(records, profile: profile) }
+
+    static func decodeModes(_ records: [BMAPPacket], profile: ProductProfile) -> [Mode] {
+        let records = records.filter { $0.address == recordAddress }
+        let layout = profile.modeRecordLayout ?? detectLayout(records.map(\.payload))
         var byIndex: [Int: Mode] = [:]
-        for record in records where record.address == Self.recordAddress {
-            guard let mode = Self.decodeRecord(record.payload, profile: profile) else { continue }
+        for record in records {
+            guard let mode = decodeRecord(record.payload, layout: layout, profile: profile) else { continue }
             byIndex[mode.index] = mode
         }
         return byIndex.values.sorted { $0.index < $1.index }
@@ -135,7 +139,18 @@ public struct NoiseModes: Feature {
     /// user slots (index > 1), or — where the layout says so — slots with no
     /// mode type. Unnamed built-in modes take the profile name.
     static func decodeRecord(_ bytes: [UInt8], profile: ProductProfile) -> Mode? {
-        let layout = profile.modeRecordLayout
+        decodeRecord(bytes, layout: profile.modeRecordLayout ?? .legacy, profile: profile)
+    }
+
+    /// For a product without a profile: records that mark slots with a mode
+    /// type (byte 2) use the typed layout; otherwise the legacy one.
+    static func detectLayout(_ records: [[UInt8]]) -> ProductProfile.ModeRecordLayout {
+        let typed = records.contains { $0.count >= recordMinimumLength && $0[0] != noMode && $0[slotTypeOffset] != 0 }
+        return typed ? .typedSlots : .legacy
+    }
+
+    static func decodeRecord(_ bytes: [UInt8], layout: ProductProfile.ModeRecordLayout,
+                             profile: ProductProfile) -> Mode? {
         guard bytes.count >= recordMinimumLength, bytes[0] != noMode else { return nil }
         if layout.skipsUntypedSlots, bytes[slotTypeOffset] == 0 { return nil }
         let index = Int(bytes[0])

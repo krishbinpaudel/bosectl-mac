@@ -7,6 +7,7 @@ public enum FeatureRegistry {
         AudioSource.self,
         NoiseModes.self,
         NoiseCancelling.self,
+        ClassicNoiseCancelling.self,
         ImmersiveAudio.self,
         Equalizer.self,
         Sidetone.self,

@@ -18,6 +18,8 @@ public struct ProductProfile: Sendable {
         public var skipsUntypedSlots: Bool
 
         public static let legacy = ModeRecordLayout(cncOffset: nil, skipsUntypedSlots: false)
+        /// QC 2 (0x4083) and later: CNC at byte 42, typeless slots are placeholders.
+        public static let typedSlots = ModeRecordLayout(cncOffset: 42, skipsUntypedSlots: true)
 
         public init(cncOffset: Int?, skipsUntypedSlots: Bool) {
             self.cncOffset = cncOffset
@@ -33,14 +35,15 @@ public struct ProductProfile: Sendable {
     public var seedCapabilities: Set<FunctionAddress>
     public var eqBandNames: [Int: String]
     public var defaultModeNames: [Int: String]
-    public var modeRecordLayout: ModeRecordLayout
+    /// Nil: work it out from the records (see `NoiseModes.detectLayout`).
+    public var modeRecordLayout: ModeRecordLayout?
     /// Where the product reports charging: 2.3 on older models, 2.5 on 0x4083.
     public var chargingAddress: FunctionAddress
     public var quirks: Set<Quirk>
 
     public init(identity: ProductIdentity?, displayName: String, preferredChannels: [UInt8],
                 seedCapabilities: Set<FunctionAddress>, eqBandNames: [Int: String],
-                defaultModeNames: [Int: String], modeRecordLayout: ModeRecordLayout = .legacy,
+                defaultModeNames: [Int: String], modeRecordLayout: ModeRecordLayout? = .legacy,
                 chargingAddress: FunctionAddress = FunctionAddress(2, 3), quirks: Set<Quirk>) {
         self.identity = identity
         self.displayName = displayName
@@ -72,6 +75,7 @@ public enum ProductProfiles {
         seedCapabilities: [],
         eqBandNames: standardEQBandNames,
         defaultModeNames: standardModeNames,
+        modeRecordLayout: nil,
         quirks: [.sidetoneRequiresEnableByte]
     )
 
@@ -118,7 +122,7 @@ public enum ProductProfiles {
         eqBandNames: standardEQBandNames,
         defaultModeNames: standardModeNames,
         // Captured records: CNC at byte 42; slots 4–10 are typeless "None" placeholders.
-        modeRecordLayout: ProductProfile.ModeRecordLayout(cncOffset: 42, skipsUntypedSlots: true),
+        modeRecordLayout: .typedSlots,
         // Read 01 while charging, 00 otherwise (2.2 doesn't change).
         chargingAddress: FunctionAddress(2, 5),
         quirks: [.sidetoneRequiresEnableByte]
