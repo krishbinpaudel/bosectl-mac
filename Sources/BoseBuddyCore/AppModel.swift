@@ -1,0 +1,332 @@
+import BMAP
+import BoseKit
+import BoseSystem
+import BoseTransport
+import Foundation
+import Observation
+
+/// A command in progress, for progress indicators.
+public enum PendingAction: Hashable, Sendable {
+    case mode
+    case eq(band: Int)
+    case sidetone
+    case multipoint
+    case pairing
+    case peer(BluetoothAddress)
+    case macAudio
+    case power
+}
+
+/// The user must choose which device to drop before `target` can connect.
+public struct PeerSwitchPrompt: Identifiable, Equatable, Sendable {
+    public let target: Peer
+    public let candidates: [Peer]
+    public var id: BluetoothAddress { target.address }
+}
+
+/// View state and user intents. Views read from here and call these methods;
+/// nothing in the UI layer touches the session or BMAP directly.
+@MainActor @Observable
+public final class AppModel {
+    public let preferences: Preferences
+    public let coordinator: ConnectionCoordinator
+
+    public private(set) var pending: Set<PendingAction> = []
+    public private(set) var message: UserMessage?
+    public private(set) var macAudioAvailable = false
+    public private(set) var launchAtLogin = LoginItem.isEnabled
+    public var pendingSwitch: PeerSwitchPrompt?
+
+    /// How long to wait for macOS to add or remove the audio output.
+    @ObservationIgnored var macAudioDeadline: Duration = .seconds(5)
+    @ObservationIgnored private let environment: any HeadphoneEnvironment
+    @ObservationIgnored private var audioListener: Task<Void, Never>?
+
+    public init(preferences: Preferences, coordinator: ConnectionCoordinator, environment: any HeadphoneEnvironment) {
+        self.preferences = preferences
+        self.coordinator = coordinator
+        self.environment = environment
+        coordinator.onSessionStarted = { [weak self] session in
+            guard let self else { return }
+            await session.setMenuBarBatteryVisible(self.preferences.showBatteryInMenuBar)
+            self.refreshMacAudio()
+        }
+        let changes = environment.audioChanges()
+        audioListener = Task { [weak self] in
+            for await _ in changes { self?.refreshMacAudio() }
+        }
+        refreshMacAudio()
+    }
+
+    // MARK: - Derived state
+
+    public var snapshot: DeviceSnapshot? { coordinator.snapshot }
+    public var isReady: Bool { coordinator.session != nil && snapshot?.phase == .ready }
+
+    /// Devices holding the headphones' audio connections right now.
+    public var audioSlotsInUse: [Peer] {
+        PeerSwitchPolicy.slotHolders(peers: snapshot?[PairedDevices.self]?.peers ?? [],
+                                     macAudioActive: macAudioAvailable)
+    }
+
+    // MARK: - Lifecycle
+
+    public func popoverOpened() {
+        refreshMacAudio()
+        guard let session = coordinator.session else { return }
+        Task {
+            await session.setWatching(true)
+            await session.refresh()
+        }
+    }
+
+    public func popoverClosed() {
+        pendingSwitch = nil
+        guard let session = coordinator.session else { return }
+        Task { await session.setWatching(false) }
+    }
+
+    public func connect() async {
+        message = nil
+        await coordinator.userRequestedConnect()
+        if case .failed(let failure) = coordinator.state { message = failure }
+    }
+
+    public func reconnect() async {
+        await coordinator.detach()
+        await connect()
+    }
+
+    public func refresh() async {
+        refreshMacAudio()
+        await coordinator.session?.refresh()
+    }
+
+    public func dismissMessage() { message = nil }
+
+    // MARK: - Settings
+
+    public func selectMode(_ index: Int) async {
+        await run(.mode) { session in
+            try await session.perform(NoiseModes.self) { feature, context, state throws(TransportError) in
+                try await feature.select(index, in: state, context: context)
+            }
+        }
+    }
+
+    public func setEQ(band: Int, value: Int) async {
+        await run(.eq(band: band)) { session in
+            try await session.perform(Equalizer.self) { feature, context, state throws(TransportError) in
+                try await feature.set(band: band, to: value, in: state, context: context)
+            }
+        }
+    }
+
+    public func setSidetone(_ level: Int) async {
+        await run(.sidetone) { session in
+            try await session.perform(Sidetone.self) { feature, context, _ throws(TransportError) in
+                try await feature.set(level, context: context)
+            }
+        }
+    }
+
+    public func setMultipoint(_ enabled: Bool) async {
+        await run(.multipoint) { session in
+            try await session.perform(Multipoint.self) { feature, context, _ throws(TransportError) in
+                try await feature.set(enabled, context: context)
+            }
+            await session.refresh([PairedDevices.id])
+        }
+    }
+
+    public func enterPairingMode() async {
+        await run(.pairing) { session in
+            try await session.perform(PairingMode.self) { feature, context, _ throws(TransportError) in
+                try await feature.enter(context: context)
+            }
+        }
+    }
+
+    public func powerOff() async {
+        await run(.power) { session in
+            try await session.perform(Power.self) { feature, context, state throws(TransportError) in
+                try await feature.powerOff(context: context)
+                return state
+            }
+        }
+        await coordinator.detach()
+    }
+
+    public func setShowBatteryInMenuBar(_ visible: Bool) {
+        preferences.showBatteryInMenuBar = visible
+        guard let session = coordinator.session else { return }
+        Task { await session.setMenuBarBatteryVisible(visible) }
+    }
+
+    public func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            try LoginItem.setEnabled(enabled)
+        } catch {
+            message = .loginItemFailed(error.localizedDescription)
+        }
+        launchAtLogin = LoginItem.isEnabled
+    }
+
+    // MARK: - Devices
+
+    /// Connects `peer`, making room first if both audio connections are in use.
+    public func connect(_ peer: Peer) async {
+        if peer.isLocal {
+            await connectMacAudio(peer)
+            return
+        }
+        let input = PeerSwitchPolicy.Input(peers: snapshot?[PairedDevices.self]?.peers ?? [], target: peer,
+                                           macAudioActive: macAudioAvailable,
+                                           askUser: preferences.confirmBeforeSwitch)
+        switch PeerSwitchPolicy.decide(input) {
+        case .connectDirectly:
+            await connectRemote(peer)
+        case .askUser(let candidates):
+            pendingSwitch = PeerSwitchPrompt(target: peer, candidates: candidates)
+        case .dropThenConnect(let victim):
+            guard await disconnectQuietly(victim) else { return }
+            await connectRemote(peer)
+        }
+    }
+
+    public func confirmSwitch(dropping victim: Peer) async {
+        guard let prompt = pendingSwitch else { return }
+        pendingSwitch = nil
+        guard await disconnectQuietly(victim) else { return }
+        if prompt.target.isLocal {
+            await connectMacAudio(prompt.target)
+        } else {
+            await connectRemote(prompt.target)
+        }
+    }
+
+    public func cancelSwitch() { pendingSwitch = nil }
+
+    public func disconnect(_ peer: Peer) async {
+        if peer.isLocal {
+            await disconnectMacAudio(peer)
+        } else {
+            _ = await disconnectQuietly(peer)
+        }
+    }
+
+    // MARK: - Diagnostics
+
+    public func copyDiagnostics() -> String {
+        var lines = ["BoseBuddy diagnostics"]
+        if let headphones = coordinator.headphones {
+            lines.append("headphones: \(headphones.name) [\(headphones.address)]")
+        }
+        if let snapshot {
+            lines.append("identity: \(snapshot.identity.map(String.init(describing:)) ?? "unknown")")
+            lines.append("profile: \(snapshot.profileName)")
+            lines.append("phase: \(snapshot.phase)")
+            if let info = snapshot[ProductInfo.self] { lines.append("firmware: \(info.firmware)") }
+            if let caps = snapshot.capabilities {
+                let list = caps.addresses.sorted { ($0.fblock, $0.function) < ($1.fblock, $1.function) }
+                lines.append("capabilities (\(caps.source.rawValue)): \(list.map(\.description).joined(separator: " "))")
+            }
+            lines.append("features: \(snapshot.activeFeatures.map(\.rawValue).sorted().joined(separator: ", "))")
+        }
+        lines.append("mac audio: \(macAudioAvailable)")
+        lines.append("--- log ---")
+        lines.append(contentsOf: Log.file.tail(200))
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: - Internals
+
+    private func refreshMacAudio() {
+        macAudioAvailable = environment.audioAvailable(for: coordinator.headphones?.address)
+    }
+
+    /// Runs a session command with progress tracking and error reporting.
+    private func run(_ action: PendingAction, peerName: String? = nil,
+                     _ body: (DeviceSession) async throws -> Void) async {
+        guard let session = coordinator.session else {
+            message = .headphonesNotConnected
+            return
+        }
+        message = nil
+        pending.insert(action)
+        defer { pending.remove(action) }
+        do {
+            try await body(session)
+        } catch {
+            message = UserMessage.from(error, peerName: peerName)
+            Log.record("\(action) failed: \(error)", to: Log.ui, level: .error)
+        }
+    }
+
+    private func connectRemote(_ peer: Peer) async {
+        await run(.peer(peer.address), peerName: peer.displayName) { session in
+            try await session.perform(PairedDevices.self) { feature, context, _ throws(TransportError) in
+                try await feature.connect(peer, context: context)
+            }
+            await session.refresh([AudioSource.id])
+        }
+    }
+
+    /// Disconnects `peer`. Returns false, with a message, on failure.
+    private func disconnectQuietly(_ peer: Peer) async -> Bool {
+        if peer.isLocal {
+            await disconnectMacAudio(peer)
+            return !macAudioAvailable
+        }
+        guard let session = coordinator.session else {
+            message = .headphonesNotConnected
+            return false
+        }
+        let action = PendingAction.peer(peer.address)
+        message = nil
+        pending.insert(action)
+        defer { pending.remove(action) }
+        do {
+            try await session.perform(PairedDevices.self) { feature, context, _ throws(TransportError) in
+                try await feature.disconnect(peer, context: context)
+            }
+            return true
+        } catch TransportError.timeout {
+            // The command was sent but the device still reports it connected.
+            message = .couldNotDisconnect(peer.displayName)
+        } catch {
+            message = UserMessage.from(error, peerName: peer.displayName)
+        }
+        Log.record("Disconnect \(peer.displayName) failed: \(message?.text ?? "")", to: Log.ui, level: .error)
+        return false
+    }
+
+    /// User-initiated only: asks the headphones to connect this Mac for audio,
+    /// then waits for macOS to add the output.
+    private func connectMacAudio(_ local: Peer) async {
+        await run(.macAudio) { session in
+            try await session.perform(PairedDevices.self) { feature, context, _ throws(TransportError) in
+                try await feature.connect(local, context: context)
+            }
+        }
+        guard message == nil else { return }
+        let appeared = await environment.waitForAudio(available: true, for: coordinator.headphones?.address,
+                                                      deadline: macAudioDeadline)
+        refreshMacAudio()
+        if !appeared { message = .macAudioDidNotAppear }
+        await coordinator.session?.refresh([AudioSource.id, PairedDevices.id])
+    }
+
+    private func disconnectMacAudio(_ local: Peer) async {
+        await run(.macAudio) { session in
+            try await session.perform(PairedDevices.self) { feature, context, _ throws(TransportError) in
+                try await feature.disconnect(local, context: context)
+            }
+        }
+        guard message == nil else { return }
+        let stillAvailable = await environment.waitForAudio(available: false, for: coordinator.headphones?.address,
+                                                            deadline: macAudioDeadline)
+        refreshMacAudio()
+        if stillAvailable { message = .macAudioDidNotDisconnect }
+    }
+}

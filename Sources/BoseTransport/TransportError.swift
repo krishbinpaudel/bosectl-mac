@@ -1,5 +1,14 @@
 import BMAP
 
+public enum OpenFailure: Error, Equatable, Sendable {
+    /// No paired device has this address.
+    case notPaired
+    /// Paired, but not connected to this Mac.
+    case notConnected
+    /// Connected, but no candidate RFCOMM channel opened.
+    case noControlChannel
+}
+
 public enum TransportError: Error, Equatable, Sendable {
     /// No channel is open.
     case notOpen
@@ -12,7 +21,7 @@ public enum TransportError: Error, Equatable, Sendable {
     /// The device answered with an `error` operator.
     case device(DeviceErrorCode, FunctionAddress)
     /// The channel could not be opened.
-    case openFailed(String)
+    case openFailed(OpenFailure)
     /// Refused locally: the address is not in the session's capability set.
     case unsupported(FunctionAddress)
     /// A reply arrived but its payload could not be decoded.

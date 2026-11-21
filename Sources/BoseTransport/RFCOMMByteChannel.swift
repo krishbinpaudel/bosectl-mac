@@ -117,11 +117,11 @@ public final class RFCOMMByteChannel: NSObject, ByteChannel, IOBluetoothRFCOMMCh
                            completion: @escaping (Result<UInt8, TransportError>) -> Void) {
         let addressString = address.bytes.map { String(format: "%02x", $0) }.joined(separator: "-")
         guard let device = IOBluetoothDevice(addressString: addressString) else {
-            completion(.failure(.openFailed("These headphones are not paired with this Mac.")))
+            completion(.failure(.openFailed(.notPaired)))
             return
         }
         guard device.isConnected() else {
-            completion(.failure(.openFailed("Headphones are not connected to this Mac.")))
+            completion(.failure(.openFailed(.notConnected)))
             return
         }
         self.device = device
@@ -138,7 +138,7 @@ public final class RFCOMMByteChannel: NSObject, ByteChannel, IOBluetoothRFCOMMCh
                          completion: @escaping (Result<UInt8, TransportError>) -> Void) {
         guard let candidate = candidates.first, ContinuousClock.now < deadline else {
             self.device = nil
-            completion(.failure(.openFailed("Connected to the headphones but couldn't open the control channel.")))
+            completion(.failure(.openFailed(.noControlChannel)))
             return
         }
         let rest = candidates.dropFirst()

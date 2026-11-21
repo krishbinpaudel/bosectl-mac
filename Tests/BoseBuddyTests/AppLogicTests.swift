@@ -1,0 +1,209 @@
+import BMAP
+import BoseKit
+import BoseSystem
+import BoseTransport
+import Foundation
+import Testing
+@testable import BoseBuddyCore
+
+@MainActor
+private func makeApp(_ env: FakeEnvironment, confirmBeforeSwitch: Bool = false) -> (AppModel, ConnectionCoordinator) {
+    let suite = "BoseBuddyTests.\(UUID().uuidString)"
+    let preferences = Preferences(defaults: UserDefaults(suiteName: suite)!)
+    preferences.confirmBeforeSwitch = confirmBeforeSwitch
+    let coordinator = ConnectionCoordinator(environment: env)
+    let model = AppModel(preferences: preferences, coordinator: coordinator, environment: env)
+    return (model, coordinator)
+}
+
+@MainActor
+private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
+    await eventually { coordinator.snapshot?.phase == .ready }
+}
+
+@Suite @MainActor struct ConnectionCoordinatorTests {
+    @Test func autoAttachesOnlyWhenConnected() async throws {
+        let env = FakeEnvironment(connected: false, audio: false)
+        let coordinator = ConnectionCoordinator(environment: env)
+        coordinator.start()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(coordinator.state == .idle)
+        #expect(env.openCount == 0)
+    }
+
+    @Test func autoAttachesWhenAudioRouteExists() async {
+        let env = FakeEnvironment(connected: false, audio: true)
+        let coordinator = ConnectionCoordinator(environment: env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+    }
+
+    @Test func attachesOnConnectEvent() async {
+        let env = FakeEnvironment(connected: false)
+        let coordinator = ConnectionCoordinator(environment: env)
+        coordinator.start()
+        env.setConnected(true)
+        env.emit(.connected(FakeEnvironment.headphonesAddress))
+        #expect(await eventually { coordinator.state == .attached(FakeEnvironment.headphonesAddress) })
+        #expect(await ready(coordinator))
+    }
+
+    @Test func noRetryAfterLinkLoss() async throws {
+        let env = FakeEnvironment()
+        let coordinator = ConnectionCoordinator(environment: env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await env.lastDevice?.closeRemotely("out of range")
+        #expect(await eventually { coordinator.state == .idle })
+        #expect(coordinator.lastLinkLoss == "out of range")
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(env.openCount == 1)
+    }
+
+    @Test func reattachesOnWake() async {
+        let env = FakeEnvironment()
+        let coordinator = ConnectionCoordinator(environment: env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await env.lastDevice?.closeRemotely("sleep")
+        #expect(await eventually { coordinator.state == .idle })
+        env.wake()
+        #expect(await eventually { env.openCount == 2 })
+        #expect(await ready(coordinator))
+    }
+
+    @Test func manualConnectWithoutDevice() async {
+        let env = FakeEnvironment(paired: false)
+        let coordinator = ConnectionCoordinator(environment: env)
+        await coordinator.userRequestedConnect()
+        #expect(coordinator.state == .failed(.headphonesNotConnected))
+    }
+
+    @Test func manualConnectOpenFailureIsReported() async {
+        let env = FakeEnvironment()
+        env.failOpens(with: .openFailed(.noControlChannel))
+        let coordinator = ConnectionCoordinator(environment: env)
+        await coordinator.userRequestedConnect()
+        #expect(coordinator.state == .failed(.channelOpenFailed))
+    }
+
+    @Test func automaticOpenFailureStaysIdle() async throws {
+        let env = FakeEnvironment()
+        env.failOpens(with: .openFailed(.noControlChannel))
+        let coordinator = ConnectionCoordinator(environment: env)
+        coordinator.start()
+        #expect(await eventually { env.openCount == 1 })
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(coordinator.state == .idle)
+    }
+}
+
+@Suite @MainActor struct AppModelTests {
+    @Test func neverConnectsMacAudioAutomatically() async throws {
+        let env = FakeEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        model.popoverOpened()
+        try await Task.sleep(for: .milliseconds(100))
+        let writes = await env.lastDevice?.writes ?? []
+        let localConnects = writes.filter {
+            $0.address == FunctionAddress(4, 1) && Array($0.payload.dropFirst()) == PreviewFixtures.thisMac.bytes
+        }
+        #expect(localConnects.isEmpty)
+    }
+
+    @Test func askUserPromptWhenFull() async throws {
+        let env = FakeEnvironment(audio: true)
+        let (model, coordinator) = makeApp(env, confirmBeforeSwitch: true)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let iPad = try #require(model.snapshot?[PairedDevices.self]?.peers.first { $0.address == PreviewFixtures.iPad })
+        await model.connect(iPad)
+        let prompt = try #require(model.pendingSwitch)
+        #expect(prompt.target.address == PreviewFixtures.iPad)
+        #expect(Set(prompt.candidates.map(\.address)) == [PreviewFixtures.thisMac, PreviewFixtures.iPhone])
+    }
+
+    @Test func autoSwitchDropsTheOtherDevice() async throws {
+        let env = FakeEnvironment(audio: true)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let iPad = try #require(model.snapshot?[PairedDevices.self]?.peers.first { $0.address == PreviewFixtures.iPad })
+        await model.connect(iPad)
+        #expect(await eventually {
+            model.snapshot?[PairedDevices.self]?.peers.first { $0.address == PreviewFixtures.iPad }?.connected == true
+        })
+        let peers = model.snapshot?[PairedDevices.self]?.peers ?? []
+        #expect(peers.first { $0.address == PreviewFixtures.iPad }?.connected == true)
+        #expect(peers.first { $0.address == PreviewFixtures.iPhone }?.connected == false)
+        #expect(model.message == nil)
+    }
+
+    @Test func connectMacAudioWaitsForCoreAudio() async throws {
+        let env = FakeEnvironment(audio: false)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let local = try #require(model.snapshot?[PairedDevices.self]?.peers.first { $0.isLocal })
+        Task { try? await Task.sleep(for: .milliseconds(100)); env.setAudio(true) }
+        await model.connect(local)
+        #expect(model.message == nil)
+        #expect(model.macAudioAvailable)
+    }
+
+    @Test func connectMacAudioReportsWhenNoOutputAppears() async throws {
+        let env = FakeEnvironment(audio: false)
+        let (model, coordinator) = makeApp(env)
+        model.macAudioDeadline = .milliseconds(200)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let local = try #require(model.snapshot?[PairedDevices.self]?.peers.first { $0.isLocal })
+        await model.connect(local)
+        #expect(model.message == .macAudioDidNotAppear)
+    }
+
+    @Test func selectModeUpdatesSnapshotAndClearsPending() async {
+        let env = FakeEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.selectMode(1)
+        // Snapshots reach the model through the session's stream.
+        #expect(await eventually { model.snapshot?[NoiseModes.self]?.current == 1 })
+        #expect(model.pending.isEmpty)
+    }
+
+    @Test func diagnosticsIncludeIdentityAndCapabilities() async {
+        let env = FakeEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let text = model.copyDiagnostics()
+        #expect(text.contains("product 0x4075"))
+        #expect(text.contains("capabilities (seed)"))
+        #expect(text.contains("31.3"))
+    }
+}
+
+@Suite struct UserMessageTests {
+    @Test func userMessageMapping() {
+        let message = UserMessage.from(TransportError.device(.temporaryFailure, .init(4, 1)), peerName: "iPad")
+        #expect(message == .peerNoAnswer("iPad"))
+        #expect(message.text == "iPad didn't answer. Make sure it's awake, nearby, and Bluetooth is on.")
+    }
+
+    @Test func deviceCodesMapToSpecificMessages() {
+        #expect(UserMessage.from(TransportError.device(.dataUnavailable, .init(4, 1)), peerName: "iPad") == .peerUnavailable("iPad"))
+        #expect(UserMessage.from(TransportError.device(.deviceNotFound, .init(4, 1)), peerName: "iPad") == .peerNotPaired("iPad"))
+        #expect(UserMessage.from(TransportError.device(.deviceBusy, .init(4, 1)), peerName: nil) == .headphonesBusy)
+    }
+
+    @Test func transportFailuresMap() {
+        #expect(UserMessage.from(TransportError.linkClosed("x"), peerName: nil) == .linkLost)
+        #expect(UserMessage.from(TransportError.openFailed(.notConnected), peerName: nil) == .headphonesNotConnected)
+        #expect(UserMessage.from(TransportError.openFailed(.noControlChannel), peerName: nil) == .channelOpenFailed)
+        #expect(UserMessage.from(SessionError.featureUnavailable(Power.id), peerName: nil) == .featureUnavailable)
+    }
+}
