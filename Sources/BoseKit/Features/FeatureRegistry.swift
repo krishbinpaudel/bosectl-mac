@@ -5,5 +5,6 @@ public enum FeatureRegistry {
         ProductInfo.self,
         Battery.self,
         AudioSource.self,
+        NoiseModes.self,
     ]
 }
