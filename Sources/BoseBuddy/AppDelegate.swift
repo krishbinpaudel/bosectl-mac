@@ -1,0 +1,137 @@
+import AppKit
+import BoseBuddyCore
+import BoseSystem
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var model: AppModel?
+    private var statusItem: StatusItemController?
+    private var onboardingWindow: NSWindow?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let index = CommandLine.arguments.firstIndex(of: "--snapshot") {
+            let path = CommandLine.arguments.indices.contains(index + 1)
+                ? CommandLine.arguments[index + 1] : "/tmp/bosebuddy-snapshot.png"
+            Task { await renderSnapshot(to: path) }
+            return
+        }
+
+        let preferences = Preferences()
+        let environment = LiveHeadphoneEnvironment()
+        let coordinator = ConnectionCoordinator(environment: environment)
+        let model = AppModel(preferences: preferences, coordinator: coordinator, environment: environment)
+        self.model = model
+        statusItem = StatusItemController(model: model, actions: PopoverActions(
+            openSetupGuide: { [weak self] in self?.showOnboarding() },
+            openBluetoothSettings: { Self.openBluetoothSettings() },
+            quit: { NSApp.terminate(nil) }
+        ))
+        Log.record("BoseBuddy \(Bundle.main.shortVersion) launched")
+
+        if preferences.hasCompletedOnboarding {
+            coordinator.start()
+        } else {
+            showOnboarding()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        guard let coordinator = model?.coordinator else { return }
+        // Close the control channel cleanly; audio connections are unaffected.
+        let done = DispatchSemaphore(value: 0)
+        Task.detached { await coordinator.detach(); done.signal() }
+        _ = done.wait(timeout: .now() + 1)
+    }
+
+    // MARK: - Onboarding
+
+    private func showOnboarding() {
+        guard let model else { return }
+        if let onboardingWindow {
+            onboardingWindow.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+            return
+        }
+        // Setup's Connect step attaches on demand; automatic attach starts on finish.
+        let view = OnboardingView(model: model) { [weak self] in self?.finishOnboarding() }
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: OnboardingView.size),
+                              styleMask: [.titled, .closable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.title = "Welcome to BoseBuddy"
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        onboardingWindow = window
+    }
+
+    private func finishOnboarding() {
+        guard let model else { return }
+        model.preferences.hasCompletedOnboarding = true
+        onboardingWindow?.close()
+        onboardingWindow = nil
+        model.coordinator.start()
+        statusItem?.showPopover()
+    }
+
+    private static func openBluetoothSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    // MARK: - Snapshot
+
+    /// Renders the panel against preview data, for docs and visual review.
+    private func renderSnapshot(to path: String) async {
+        let model = AppModel.preview()
+        model.coordinator.start()
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(5)
+        while model.snapshot?.phase != .ready, clock.now < deadline {
+            try? await clock.sleep(for: .milliseconds(50))
+        }
+        let hosting = NSHostingView(rootView: PopoverView(model: model, actions: PopoverActions()))
+        hosting.frame.size = hosting.fittingSize
+        let window = NSWindow(contentRect: hosting.frame, styleMask: [.titled, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.contentView = hosting
+        window.center()
+        window.orderFrontRegardless()
+        try? await clock.sleep(for: .milliseconds(800))
+        // Glass is composited by the window server, so prefer capturing the
+        // real window (needs Screen Recording permission); otherwise fall back
+        // to the view's backing store, which omits glass surfaces.
+        if !Self.captureWindow(window.windowNumber, to: path) {
+            Self.captureBackingStore(of: hosting, to: path)
+        }
+        print("snapshot: \(path)")
+        NSApp.terminate(nil)
+    }
+}
+
+extension AppDelegate {
+    fileprivate static func captureWindow(_ windowNumber: Int, to path: String) -> Bool {
+        let capture = Process()
+        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        capture.arguments = ["-x", "-o", "-l\(windowNumber)", path]
+        capture.standardError = FileHandle.nullDevice
+        guard (try? capture.run()) != nil else { return false }
+        capture.waitUntilExit()
+        return capture.terminationStatus == 0 && FileManager.default.fileExists(atPath: path)
+    }
+
+    fileprivate static func captureBackingStore(of view: NSView, to path: String) {
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+}
+
+extension Bundle {
+    var shortVersion: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
+}

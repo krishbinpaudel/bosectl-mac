@@ -45,7 +45,12 @@ let package = Package(
         ),
 
         // App logic and SwiftUI views (testable library).
-        .target(name: "BoseBuddyCore", dependencies: ["BMAP", "BoseTransport", "BoseKit", "BoseSystem"], swiftSettings: strict),
+        .target(
+            name: "BoseBuddyCore",
+            dependencies: ["BMAP", "BoseTransport", "BoseKit", "BoseSystem"],
+            swiftSettings: strict,
+            linkerSettings: [.linkedFramework("CoreBluetooth")]
+        ),
 
         // App shell: NSApplication, status item, popover hosting.
         .executableTarget(name: "BoseBuddy", dependencies: ["BoseBuddyCore"], swiftSettings: strict),

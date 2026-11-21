@@ -136,10 +136,18 @@ public struct PairedDevices: Feature {
         let start = isBose ? boseNameOffset : nameOffset
         let name = packet.payload.count > start ? ByteReader.cString(packet.payload[start...]) : ""
         return Peer(address: address,
-                    name: name.isEmpty || name.uppercased() == address.description ? nil : name,
+                    name: isAddressLike(name, address) ? nil : name,
                     connected: flags & connectedFlag != 0,
                     isLocal: flags & localFlag != 0,
                     isBoseProduct: isBose)
+    }
+
+    /// Devices without a name report their address instead, in any of the
+    /// forms `00:16:A4:D0:41:BE`, `00-16-a4-d0-41-be` or `0016a4d041be`.
+    static func isAddressLike(_ name: String, _ address: BluetoothAddress) -> Bool {
+        guard !name.isEmpty else { return true }
+        let compact = name.uppercased().filter { $0 != ":" && $0 != "-" }
+        return compact == address.description.filter { $0 != ":" }
     }
 
     static func peerOrPlaceholder(_ packet: BMAPPacket, address: BluetoothAddress) -> Peer {

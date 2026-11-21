@@ -82,6 +82,13 @@ final class PeerTable: Sendable {
         #expect(peer.isUnnamed)
     }
 
+    @Test func nameEqualToAddressInAnyFormIsUnnamed() throws {
+        for form in ["00-16-A4-D0-41-BE", "0016a4d041be"] {
+            let peer = try PairedDevices.decodeInfo(peerInfo(unnamed, name: form), address: unnamed)
+            #expect(peer.name == nil, "\(form)")
+        }
+    }
+
     @Test func shortPeerInfoYieldsUnnamedPeer() {
         let peer = PairedDevices.peerOrPlaceholder(.status(.init(4, 5), [1, 2, 3, 4, 5]), address: pad)
         #expect(peer == Peer(address: pad, name: nil, connected: false, isLocal: false, isBoseProduct: false))
