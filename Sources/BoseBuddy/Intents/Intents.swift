@@ -144,7 +144,7 @@ struct BoseBuddyShortcuts: AppShortcutsProvider {
             intent: DisconnectDeviceIntent(),
             phrases: ["Disconnect \(\.$device) from \(.applicationName)"],
             shortTitle: "Disconnect Device",
-            systemImageName: "link.badge.minus"
+            systemImageName: "minus.circle"
         )
         AppShortcut(
             intent: GetBatteryIntent(),

@@ -23,6 +23,13 @@ private func scratchURL() -> URL {
         #expect(prefs.confirmBeforeSwitch == false)
         #expect(prefs.hasCompletedOnboarding == false)
         #expect(prefs.showUnnamedDevices == false)
+        #expect(prefs.showCommandTip == true)
+    }
+
+    @Test func commandTipDismissalPersists() {
+        let defaults = scratchDefaults()
+        Preferences(defaults: defaults).showCommandTip = false
+        #expect(Preferences(defaults: defaults).showCommandTip == false)
     }
 
     @Test func preferencesPersistUnderLegacyKeys() {

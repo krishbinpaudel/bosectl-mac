@@ -1,0 +1,38 @@
+import BMAP
+import BoseKit
+import Testing
+@testable import BoseBuddyCore
+
+@Suite struct PanelTextTests {
+    let mac = Peer(address: BluetoothAddress(string: "AC:07:75:1A:17:85")!, name: "annapurna", connected: true, isLocal: true, isBoseProduct: false)
+    let phone = Peer(address: BluetoothAddress(string: "44:A1:0E:BD:52:12")!, name: "iPhone", connected: true, isLocal: false, isBoseProduct: false)
+    let pad = Peer(address: BluetoothAddress(string: "60:F5:49:25:AC:E1")!, name: "iPad", connected: false, isLocal: false, isBoseProduct: false)
+
+    @Test func subtitleNamesWhatIsPlaying() {
+        #expect(PanelText.subtitle(attached: true, playing: mac, connectedCount: 2) == "Playing from This Mac")
+        #expect(PanelText.subtitle(attached: true, playing: phone, connectedCount: 2) == "Playing from iPhone")
+        #expect(PanelText.subtitle(attached: true, playing: nil, connectedCount: 1) == "Connected")
+        #expect(PanelText.subtitle(attached: false, playing: nil, connectedCount: 0) == "Not Connected")
+    }
+
+    @Test func rowStatusDistinguishesAudioFromConnected() {
+        #expect(PanelText.rowStatus(for: mac, holdsAudio: true, isPlaying: true) == "Playing")
+        #expect(PanelText.rowStatus(for: mac, holdsAudio: false, isPlaying: false) == "Control only")
+        #expect(PanelText.rowStatus(for: phone, holdsAudio: true, isPlaying: false) == "Connected")
+        #expect(PanelText.rowStatus(for: pad, holdsAudio: false, isPlaying: false) == nil)
+    }
+
+    @Test func rowTitleCallsTheLocalPeerThisMac() {
+        #expect(PanelText.rowTitle(for: mac) == "This Mac")
+        #expect(PanelText.rowTitle(for: phone) == "iPhone")
+    }
+
+    @Test func modeSymbolsByNameThenCancellation() {
+        #expect(PanelText.symbol(for: .init(index: 0, name: "Quiet", cncLevel: 0)) == "person.and.background.dotted")
+        #expect(PanelText.symbol(for: .init(index: 1, name: "Aware", cncLevel: 10)) == "person.wave.2.fill")
+        #expect(PanelText.symbol(for: .init(index: 2, name: "Immersion", cncLevel: 0)) == "person.spatialaudio.fill")
+        #expect(PanelText.symbol(for: .init(index: 3, name: "Cinema", cncLevel: 0)) == "film.fill")
+        #expect(PanelText.symbol(for: .init(index: 4, name: "Commute", cncLevel: 0)) == "waveform.slash")
+        #expect(PanelText.symbol(for: .init(index: 5, name: "Street", cncLevel: 6)) == "ear.fill")
+    }
+}

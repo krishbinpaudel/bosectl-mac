@@ -18,8 +18,12 @@ struct Banners: View {
                        text: "Select the headphones on the device you want to add.", dismiss: nil)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.bottom, model.message == nil && linkLossMessage == nil ? 0 : 10)
+        .padding(.horizontal, Panel.inset)
+        .padding(.bottom, hasBanner ? 10 : 0)
+    }
+
+    private var hasBanner: Bool {
+        model.message != nil || linkLossMessage != nil || model.snapshot?[PairingMode.self]?.active == true
     }
 
     /// Shown after the link drops on its own, until the user reconnects.

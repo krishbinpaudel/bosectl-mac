@@ -88,7 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let model = AppModel.preview()
         model.coordinator.start()
         await Self.waitUntilReady(model)
-        let hosting = NSHostingView(rootView: PopoverView(model: model, actions: PopoverActions()))
+        let hosting = NSHostingView(rootView: PopoverView(model: model, actions: PopoverActions())
+            .fixedSize(horizontal: false, vertical: true))
         hosting.frame.size = hosting.fittingSize
         let window = NSWindow(contentRect: hosting.frame, styleMask: [.titled, .fullSizeContentView],
                               backing: .buffered, defer: false)

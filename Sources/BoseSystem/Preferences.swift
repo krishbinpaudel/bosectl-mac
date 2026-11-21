@@ -10,6 +10,7 @@ public final class Preferences {
         static let confirmBeforeSwitch = "confirmBeforeSwitch"
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let showUnnamedDevices = "showUnnamedDevices"
+        static let showCommandTip = "showCommandTip"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -31,11 +32,17 @@ public final class Preferences {
         didSet { defaults.set(showUnnamedDevices, forKey: Key.showUnnamedDevices) }
     }
 
+    /// The panel's hint about Spotlight / Siri commands, until dismissed.
+    public var showCommandTip: Bool {
+        didSet { defaults.set(showCommandTip, forKey: Key.showCommandTip) }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showBatteryInMenuBar = defaults.object(forKey: Key.showBatteryInMenuBar) as? Bool ?? true
         confirmBeforeSwitch = defaults.object(forKey: Key.confirmBeforeSwitch) as? Bool ?? false
         hasCompletedOnboarding = defaults.object(forKey: Key.hasCompletedOnboarding) as? Bool ?? false
         showUnnamedDevices = defaults.object(forKey: Key.showUnnamedDevices) as? Bool ?? false
+        showCommandTip = defaults.object(forKey: Key.showCommandTip) as? Bool ?? true
     }
 }

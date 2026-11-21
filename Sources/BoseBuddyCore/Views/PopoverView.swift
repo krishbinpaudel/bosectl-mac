@@ -1,4 +1,5 @@
 import BoseKit
+import BoseSystem
 import SwiftUI
 
 /// App-level actions the popover can trigger but doesn't own.
@@ -16,10 +17,11 @@ public struct PopoverActions {
     }
 }
 
-/// The menu bar panel.
+/// The menu bar panel: who you're connected to, how much you hear, which
+/// devices hold the headphones, and (folded away) the sound settings.
 public struct PopoverView: View {
-    public static let width: CGFloat = 360
-    public static let maxHeight: CGFloat = 600
+    public static let width = Panel.width
+    public static let maxHeight = Panel.maxHeight
 
     let model: AppModel
     let actions: PopoverActions
@@ -33,13 +35,10 @@ public struct PopoverView: View {
     public var body: some View {
         VStack(spacing: 0) {
             HeaderView(model: model, actions: actions, confirmPowerOff: $confirmPowerOff)
-                .padding(.horizontal, 14)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
             Banners(model: model)
             ViewThatFits(in: .vertical) {
-                content
-                ScrollView(.vertical) { content }.scrollIndicators(.never)
+                sections
+                ScrollView(.vertical) { sections }.scrollIndicators(.never)
             }
         }
         .frame(width: Self.width)
@@ -52,38 +51,43 @@ public struct PopoverView: View {
         }
     }
 
-    private var content: some View {
-        GlassEffectContainer(spacing: 12) {
-            VStack(spacing: 12) {
-                if let snapshot = model.snapshot, model.coordinator.session != nil {
-                    connected(snapshot)
-                } else {
-                    ConnectPrompt(model: model)
-                }
+    @ViewBuilder
+    private var sections: some View {
+        VStack(spacing: 0) {
+            if let snapshot = model.snapshot, model.coordinator.session != nil {
+                connected(snapshot)
+            } else {
+                ConnectPrompt(model: model)
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 14)
+            if model.preferences.showCommandTip {
+                SectionDivider()
+                CommandTip(preferences: model.preferences)
+            }
         }
+        .padding(.bottom, 6)
     }
 
     @ViewBuilder
     private func connected(_ snapshot: DeviceSnapshot) -> some View {
-        if snapshot.phase != .ready, snapshot[Battery.self] == nil {
+        if snapshot.phase != .ready, snapshot[NoiseModes.self] == nil {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Reading the headphones…").foregroundStyle(.secondary)
+                Text("Reading your headphones…").foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard()
+            .padding(Panel.inset)
         }
-        if snapshot.has(PairedDevices.self) { DevicesSection(model: model, snapshot: snapshot) }
-        if snapshot.has(NoiseModes.self) { ModesSection(model: model, snapshot: snapshot) }
+        if snapshot.has(NoiseModes.self) {
+            SectionDivider()
+            ModesSection(model: model, snapshot: snapshot)
+        }
+        if snapshot.has(PairedDevices.self) {
+            SectionDivider()
+            DevicesSection(model: model, snapshot: snapshot)
+        }
         if snapshot.has(Equalizer.self) || snapshot.has(Sidetone.self) {
+            SectionDivider()
             SoundSection(model: model, snapshot: snapshot)
-        }
-        if let firmware = snapshot[ProductInfo.self]?.firmware, !firmware.isEmpty {
-            Footnote("Firmware \(firmware)")
-                .frame(maxWidth: .infinity)
         }
     }
 }
@@ -99,12 +103,7 @@ struct ConnectPrompt: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "headphones")
-                .font(.system(size: 30, weight: .regular))
-                .foregroundStyle(.secondary)
-            Text("Connect your headphones")
-                .font(.headline)
-            Text("Connect the headphones from the side button or the Bose app on your phone, then click Connect.")
+            Text("Switch the headphones to this Mac with their Bluetooth button or the Bose app, then connect.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -112,14 +111,38 @@ struct ConnectPrompt: View {
             Button {
                 Task { await model.connect() }
             } label: {
-                Text(isAttaching ? "Connecting…" : "Connect").frame(minWidth: 120)
+                Label(isAttaching ? "Connecting…" : "Connect", systemImage: "link")
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .controlSize(.large)
             .disabled(isAttaching)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .glassCard()
+        .padding(Panel.inset)
+    }
+}
+
+/// Points people at the Spotlight / Siri commands until they dismiss it.
+struct CommandTip: View {
+    let preferences: Preferences
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Text("Try \(Text("“Set Bose ANC off”").fontWeight(.medium).foregroundStyle(.primary)) in Spotlight or Siri.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button {
+                withAnimation { preferences.showCommandTip = false }
+            } label: {
+                Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss tip")
+        }
+        .padding(.horizontal, Panel.inset)
+        .padding(.vertical, 10)
     }
 }

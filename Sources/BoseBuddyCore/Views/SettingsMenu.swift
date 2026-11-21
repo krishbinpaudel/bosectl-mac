@@ -27,6 +27,7 @@ struct SettingsMenu: View {
             ))
             Toggle("Ask Which Device to Disconnect", isOn: $preferences.confirmBeforeSwitch)
             Toggle("Show Unnamed Devices", isOn: $preferences.showUnnamedDevices)
+            Toggle("Show Spotlight Tip", isOn: $preferences.showCommandTip)
             Toggle("Launch at Login", isOn: Binding(
                 get: { model.launchAtLogin },
                 set: { model.setLaunchAtLogin($0) }
@@ -49,6 +50,8 @@ struct SettingsMenu: View {
         }
         .menuStyle(.button)
         .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.small)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel("Settings")

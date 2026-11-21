@@ -1,44 +1,86 @@
 import BoseKit
 import SwiftUI
 
-/// Equalizer bands and sidetone.
+/// Equalizer and sidetone, folded away by default: set once, rarely touched.
 struct SoundSection: View {
     let model: AppModel
     let snapshot: DeviceSnapshot
+    @AppStorage("soundSectionExpanded") private var expanded = false
 
     /// Bose sidetone levels: 1 is the strongest, 3 the weakest.
-    private static let sidetoneChoices: [(label: String, level: Int)] = [("Off", 0), ("High", 1), ("Med", 2), ("Low", 3)]
+    private static let sidetoneChoices: [(label: String, level: Int)] = [("Off", 0), ("Low", 3), ("Medium", 2), ("High", 1)]
+
+    private var bands: [Equalizer.Band] { snapshot[Equalizer.self]?.bands ?? [] }
+    private var eqBusy: Bool { model.pending.contains { if case .eq = $0 { true } else { false } } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader("Equalizer") {
-                if model.pending.contains(where: { if case .eq = $0 { true } else { false } }) {
-                    ProgressView().controlSize(.mini)
-                }
-            }
-            if let bands = snapshot[Equalizer.self]?.bands {
-                ForEach(bands) { band in
-                    EQRow(band: band) { value in Task { await model.setEQ(band: band.id, value: value) } }
-                }
-            }
-            if let sidetone = snapshot[Sidetone.self] {
+            Button {
+                withAnimation(.smooth(duration: 0.25)) { expanded.toggle() }
+            } label: {
                 HStack {
-                    Text("Sidetone").font(.callout)
+                    Text("Sound").font(.subheadline.weight(.semibold))
                     Spacer()
-                    Picker("Sidetone", selection: Binding(
-                        get: { sidetone.level },
-                        set: { level in Task { await model.setSidetone(level) } }
-                    )) {
-                        ForEach(Self.sidetoneChoices, id: \.level) { Text($0.label).tag($0.level) }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .frame(width: 200)
-                    .disabled(model.pending.contains(.sidetone))
+                    if eqBusy { ProgressView().controlSize(.mini) }
+                    if !expanded { Text(summary).font(.caption).foregroundStyle(.secondary) }
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
                 }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Sound settings")
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+
+            if expanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(bands) { band in
+                        EQRow(band: band) { value in Task { await model.setEQ(band: band.id, value: value) } }
+                    }
+                    if !bands.isEmpty {
+                        Button("Reset Equalizer") {
+                            Task { for band in bands where band.value != 0 { await model.setEQ(band: band.id, value: 0) } }
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.small)
+                        .disabled(bands.allSatisfy { $0.value == 0 } || eqBusy)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    if let sidetone = snapshot[Sidetone.self] {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Sidetone")
+                                Text("Hear your voice on calls").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 8)
+                            Picker("Sidetone", selection: Binding(
+                                get: { sidetone.level },
+                                set: { level in Task { await model.setSidetone(level) } }
+                            )) {
+                                ForEach(Self.sidetoneChoices, id: \.level) { Text($0.label).tag($0.level) }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                            .disabled(model.pending.contains(.sidetone))
+                        }
+                        .padding(.top, 4)
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .glassCard()
+        .padding(.horizontal, Panel.inset)
+        .padding(.vertical, 12)
+    }
+
+    /// One-line state shown while collapsed, e.g. "Flat" or "Bass +3".
+    private var summary: String {
+        let changed = bands.filter { $0.value != 0 }
+        guard !changed.isEmpty else { return "Flat" }
+        return changed.map { "\($0.name) \($0.value > 0 ? "+" : "")\($0.value)" }.joined(separator: ", ")
     }
 }
 
@@ -92,10 +134,9 @@ struct EQRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(band.name).font(.callout).frame(width: 52, alignment: .leading)
+            Text(band.name).frame(width: 52, alignment: .leading)
             Slider(value: Binding(get: { Double(draft.value) }, set: moved),
-                   in: Double(band.range.lowerBound)...Double(band.range.upperBound),
-                   step: 1) { editing in
+                   in: Double(band.range.lowerBound)...Double(band.range.upperBound)) { editing in
                 if editing { draft.beginEditing() } else { draft.endEditing() }
             }
             .controlSize(.small)

@@ -1,7 +1,9 @@
 import BoseKit
 import SwiftUI
 
-/// The headphones' paired devices, with connect / disconnect / switch.
+/// Paired devices as Control Center Bluetooth rows: a filled disc means the
+/// device holds one of the headphones' audio connections; click a row to
+/// connect or disconnect it.
 struct DevicesSection: View {
     let model: AppModel
     let snapshot: DeviceSnapshot
@@ -13,57 +15,64 @@ struct DevicesSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader("Devices") {
-                HStack(spacing: 8) {
-                    Text("\(model.audioSlotsInUse.count)/\(PeerSwitchPolicy.audioSlots) audio")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                    if let multipoint = snapshot[Multipoint.self] {
-                        Toggle("Multipoint", isOn: Binding(
-                            get: { multipoint.enabled },
-                            set: { enabled in Task { await model.setMultipoint(enabled) } }
-                        ))
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-                        .font(.caption)
-                        .disabled(model.pending.contains(.multipoint))
+        PanelSection("Devices") {
+            Text("\(model.audioSlotsInUse.count) of \(PeerSwitchPolicy.audioSlots)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .help("Audio connections in use")
+        } content: {
+            VStack(spacing: 2) {
+                if let prompt = model.pendingSwitch {
+                    SwitchPrompt(model: model, prompt: prompt)
+                        .padding(.bottom, 6)
+                }
+                if snapshot[PairedDevices.self] == nil {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.mini)
+                        Text("Reading paired devices…").font(.callout).foregroundStyle(.secondary)
                     }
-                }
-            }
-
-            if let prompt = model.pendingSwitch {
-                SwitchPrompt(model: model, prompt: prompt)
-            }
-
-            if snapshot[PairedDevices.self] == nil {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.mini)
-                    Text("Reading paired devices…").font(.callout).foregroundStyle(.secondary)
-                }
-            } else if visiblePeers.isEmpty {
-                Text(peers.isEmpty
-                     ? "No devices paired with the headphones."
-                     : "No named devices are paired. Turn on “Show unnamed devices” in the gear menu.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(visiblePeers.enumerated()), id: \.element.id) { index, peer in
-                        if index > 0 { Divider().padding(.leading, 30) }
+                } else if visiblePeers.isEmpty {
+                    Footnote(peers.isEmpty
+                             ? "No devices are paired with the headphones."
+                             : "Only unnamed devices are paired. Show them from the settings menu.")
+                } else {
+                    ForEach(visiblePeers) { peer in
                         PeerRow(model: model, snapshot: snapshot, peer: peer)
                     }
                 }
+                if let multipoint = snapshot[Multipoint.self] {
+                    MultipointRow(model: model, enabled: multipoint.enabled)
+                        .padding(.top, 4)
+                }
             }
-
-            if model.audioSlotsInUse.count >= PeerSwitchPolicy.audioSlots {
-                Footnote(model.preferences.confirmBeforeSwitch
-                         ? "Both audio slots are in use. Switching asks which device to disconnect."
-                         : "Both audio slots are in use. Switching disconnects the non-Mac device automatically.")
-            }
+            .padding(.horizontal, -8)
         }
-        .glassCard()
+    }
+}
+
+struct MultipointRow: View {
+    let model: AppModel
+    let enabled: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "rectangle.connected.to.line.below")
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Color.primary.opacity(0.1)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Multipoint")
+                Text("Stay connected to two devices").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 6)
+            Toggle("Multipoint", isOn: Binding(get: { enabled }, set: { value in Task { await model.setMultipoint(value) } }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(model.pending.contains(.multipoint))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
     }
 }
 
@@ -74,29 +83,33 @@ struct SwitchPrompt: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Both audio slots are in use").font(.callout.weight(.semibold))
-            Text("Disconnect which device to connect \(prompt.target.displayName)?")
+            Text("Make room for \(PanelText.rowTitle(for: prompt.target))")
+                .font(.callout.weight(.semibold))
+            Text("Both audio connections are in use. Disconnect one:")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            ForEach(prompt.candidates) { candidate in
-                HStack {
-                    Label(candidate.isLocal ? "This Mac" : candidate.displayName,
-                          systemImage: PeerIcon.symbol(for: candidate))
-                        .font(.callout)
-                    Spacer()
-                    Button("Disconnect") { Task { await model.confirmSwitch(dropping: candidate) } }
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach(prompt.candidates) { candidate in
+                        Button {
+                            Task { await model.confirmSwitch(dropping: candidate) }
+                        } label: {
+                            Label(PanelText.rowTitle(for: candidate), systemImage: PeerIcon.symbol(for: candidate))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity)
+                        }
                         .buttonStyle(.glass)
-                        .controlSize(.small)
+                    }
                 }
             }
-            HStack {
-                Spacer()
-                Button("Cancel") { model.cancelSwitch() }
-                    .buttonStyle(.borderless)
-                    .controlSize(.small)
-            }
+            Button("Cancel") { model.cancelSwitch() }
+                .buttonStyle(.plain)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(10)
-        .glassEffect(.regular.tint(Color.orange.opacity(0.12)), in: .rect(cornerRadius: 12))
+        .padding(12)
+        .glassEffect(.regular.tint(Color.accentColor.opacity(0.12)), in: .rect(cornerRadius: 14))
+        .padding(.horizontal, 8)
     }
 }

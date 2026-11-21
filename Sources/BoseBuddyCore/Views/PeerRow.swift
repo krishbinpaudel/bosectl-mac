@@ -1,67 +1,80 @@
 import BoseKit
 import SwiftUI
 
-/// One paired device: icon, name, state and its action.
+/// One paired device. The whole row is the control: click to connect or
+/// disconnect, with the same actions in a context menu.
 struct PeerRow: View {
     let model: AppModel
     let snapshot: DeviceSnapshot
     let peer: Peer
 
-    private var isActiveSource: Bool { snapshot[AudioSource.self]?.activeAddress == peer.address }
     private var holdsAudio: Bool { peer.isLocal ? model.macAudioAvailable : peer.connected }
+    private var isPlaying: Bool { holdsAudio && snapshot[AudioSource.self]?.activeAddress == peer.address }
     private var isBusy: Bool {
         model.pending.contains(.peer(peer.address)) || (peer.isLocal && model.pending.contains(.macAudio))
     }
+    /// Multipoint off and another device already connected: nothing to switch to.
+    private var blockedByMultipoint: Bool {
+        !holdsAudio && !peer.isLocal && snapshot[Multipoint.self]?.enabled == false && !model.audioSlotsInUse.isEmpty
+    }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: PeerIcon.symbol(for: peer))
-                .frame(width: 20)
-                .foregroundStyle(holdsAudio ? Color.accentColor : .secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 5) {
-                    Text(peer.displayName).lineLimit(1).truncationMode(.middle)
-                    if holdsAudio {
-                        Circle().fill(.green).frame(width: 6, height: 6).accessibilityHidden(true)
+        Button(action: toggle) {
+            HStack(spacing: 10) {
+                Image(systemName: PeerIcon.symbol(for: peer))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(holdsAudio ? Color.white : Color.primary)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(holdsAudio ? Color.accentColor : Color.primary.opacity(0.1)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(PanelText.rowTitle(for: peer)).lineLimit(1).truncationMode(.middle)
+                    if let status {
+                        Text(status).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                .font(.callout)
-                Text(statusText).font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 6)
+                trailing
             }
-            Spacer(minLength: 6)
-            action
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .hoverHighlight()
         }
-        .padding(.vertical, 6)
+        .buttonStyle(.plain)
+        .disabled(isBusy || blockedByMultipoint || (!model.pending.isEmpty && !isBusy))
+        .help(helpText)
+        .contextMenu {
+            if holdsAudio {
+                Button("Disconnect") { Task { await model.disconnect(peer) } }
+            } else {
+                Button(peer.isLocal ? "Connect Audio" : "Connect") { Task { await model.connect(peer) } }
+            }
+        }
         .accessibilityElement(children: .combine)
+        .accessibilityHint(helpText)
     }
 
     @ViewBuilder
-    private var action: some View {
+    private var trailing: some View {
         if isBusy {
             ProgressView().controlSize(.small)
-        } else if holdsAudio {
-            Button("Disconnect") { Task { await model.disconnect(peer) } }
-                .buttonStyle(.glass)
-                .controlSize(.small)
-        } else if !peer.isLocal, snapshot[Multipoint.self]?.enabled == false, !model.audioSlotsInUse.isEmpty {
-            Text("Multipoint off").font(.caption).foregroundStyle(.tertiary)
-        } else {
-            Button(buttonTitle) { Task { await model.connect(peer) } }
-                .buttonStyle(.glass)
-                .controlSize(.small)
-                .disabled(!model.pending.isEmpty)
+        } else if isPlaying {
+            Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(Color.accentColor)
         }
     }
 
-    private var buttonTitle: String {
-        if peer.isLocal { return "Connect audio" }
-        return model.audioSlotsInUse.count >= PeerSwitchPolicy.audioSlots ? "Switch" : "Connect"
+    private var status: String? {
+        if blockedByMultipoint { return "Turn on Multipoint to connect" }
+        return PanelText.rowStatus(for: peer, holdsAudio: holdsAudio, isPlaying: isPlaying)
     }
 
-    private var statusText: String {
-        if peer.isLocal { return model.macAudioAvailable ? "This Mac · Control + Audio" : "This Mac · Control" }
-        if peer.connected { return isActiveSource ? "Connected · Audio" : "Connected" }
-        return "Not connected"
+    private var helpText: String {
+        holdsAudio ? "Disconnect \(PanelText.rowTitle(for: peer))" : "Connect \(PanelText.rowTitle(for: peer))"
+    }
+
+    private func toggle() {
+        Task {
+            if holdsAudio { await model.disconnect(peer) } else { await model.connect(peer) }
+        }
     }
 }
 
