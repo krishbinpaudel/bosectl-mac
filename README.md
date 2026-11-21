@@ -52,15 +52,22 @@ If a model does not connect, open an issue with
 
 ## Features
 
-- Paired-device list with green connected indicators and an active-audio marker.
+- **Spotlight, Siri and Shortcuts**: “Set Bose ANC off”, “Set Bose to Aware”,
+  “Set Bose immersive audio motion”, “Connect iPhone to Bose”, “Bose battery”.
+- Noise control: modes, **noise cancelling on/off and strength (0–10)**, and
+  **Immersive Audio** (Off / Still / Motion) where supported.
+- **Shortcut button** action (Immersive Audio / Voice Assistant / Spotify Tap / Off).
+- Changes made on the headphones show up while the panel is open.
+- Paired-device list: click a device to connect or disconnect it; playing marker.
 - **Connect / Disconnect / Switch** any device, including *This Mac*.
 - **Automatic switching**: when both audio slots are in use, the non-Mac device
   is disconnected so the Mac keeps its connection. Turn on **Ask which device
   to disconnect** in the gear menu to choose instead.
 - Mac audio on demand: **Connect audio** on the *This Mac* row.
-- Battery and charging state.
-- Noise-control modes (Quiet / Aware / custom).
+- Battery and charging state, in the menu bar and the panel.
 - 3-band EQ and sidetone where supported.
+- Light on the headphones: nothing is read while the panel is closed except
+  the battery, every five minutes, when the menu bar shows it.
 - Multipoint on/off and pairing mode.
 - Menu bar battery, launch at login, local diagnostics.
 - Apple silicon, macOS 26+ (Liquid Glass).

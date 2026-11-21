@@ -52,6 +52,9 @@ xcrun appintentsmetadataprocessor \
   --force --quiet-warnings
 test -f "$APP/Contents/Resources/Metadata.appintents/extract.actionsdata"
 
+# Drop local symbols (about 2 MB); crash reports still symbolicate exported ones.
+strip -x "$BIN"
+
 # A stable designated requirement keeps the Bluetooth TCC grant across
 # rebuilds instead of tying it to the ad-hoc cdhash.
 codesign --force --sign - --identifier com.bosebuddy.app \

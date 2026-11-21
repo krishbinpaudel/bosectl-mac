@@ -49,3 +49,11 @@ Mark each item ✅ / ❌ and note anything odd.
     under `docs/devices/`. Check `discoveryRaw["0.2"]` against the listing
     format in `CapabilityResolver.swift` before setting
     `FunctionBlockListing.isVerified`.
+18. **Noise cancelling.** Toggle it off and on; drag strength Less → More and
+    hear the difference. The number follows the slider.
+19. **Immersive Audio.** Off / Still / Motion each audibly change the sound.
+20. **Shortcut button.** Pick each action in the panel, then press and hold the
+    button on the headphones to confirm it does that.
+21. **Live updates.** With the panel open, press the Shortcut button (cycling
+    Immersive Audio): the control follows within ~2 s.
+22. **Spotlight.** Type “Set Bose ANC off” and run it.

@@ -8,6 +8,13 @@ the non-Mac device by default, and settings carry over.
 
 **Requires macOS 26 on Apple silicon.**
 
+- **More controls** (Bose QC 2 / 0x4083, mapped with `bose-probe diff`):
+  noise cancelling on/off and strength, Immersive Audio (Off / Still /
+  Motion), and the Shortcut button action.
+- **Live panel**: settings changed on the headphones appear while it's open.
+- **Light on the headphones**: refresh timers exist only while needed; with
+  the panel closed only the battery is read, every five minutes.
+- **Control Center-style panel** and an SF Symbol menu bar item.
 - **Spotlight, Siri and Shortcuts actions.** Type or say “Set Bose ANC off”,
   “Set Bose to Aware”, “Connect iPhone to Bose” or “Bose battery”. Actions
   resolve against the headphones' own modes and paired devices.

@@ -30,6 +30,8 @@ public actor DeviceSession {
     private var watching = false
     private var menuBarBattery = false
     private var tasks: [Task<Void, Never>] = []
+    /// One timer per interval in the current refresh plan; empty when idle.
+    private var refreshTimers: [Duration: (members: [FeatureID], task: Task<Void, Never>)] = [:]
 
     public init(channel: any ByteChannel, identity: ProductIdentity?,
                 logger: Logger = Logger(.disabled), refreshIntervalOverride: Duration? = nil) {
@@ -77,7 +79,7 @@ public actor DeviceSession {
         guard !isClosed else { return }
         snapshot.phase = .ready
         publish()
-        startRefreshLoops()
+        reconcileRefreshTimers()
     }
 
     /// Reloads the given features (default: every on-demand and periodic one).
@@ -89,8 +91,18 @@ public actor DeviceSession {
         }
     }
 
-    public func setWatching(_ watching: Bool) { self.watching = watching }
-    public func setMenuBarBatteryVisible(_ visible: Bool) { menuBarBattery = visible }
+    public func setWatching(_ watching: Bool) {
+        self.watching = watching
+        reconcileRefreshTimers()
+    }
+
+    public func setMenuBarBatteryVisible(_ visible: Bool) {
+        menuBarBattery = visible
+        reconcileRefreshTimers()
+    }
+
+    /// Intervals of the timers currently running (for tests and diagnostics).
+    var refreshTimerIntervals: [Duration] { refreshTimers.keys.sorted() }
 
     /// Runs a command on feature `F` with its current state and stores the
     /// state it returns.
@@ -149,6 +161,7 @@ public actor DeviceSession {
             snapshot.activeFeatures.remove(id)
             snapshot.states[id] = nil
             publish()
+            reconcileRefreshTimers()
         } catch {
             logger.error("\(id, privacy: .public) load failed: \(String(describing: error), privacy: .public)")
         }
@@ -184,25 +197,33 @@ public actor DeviceSession {
         }
     }
 
-    private func startRefreshLoops() {
-        for feature in features.values {
-            guard case .periodic(let interval) = feature.refreshPolicy else { continue }
-            let id = feature.id
+    /// Starts, stops or rebuilds timers so they match the current plan.
+    /// Nothing runs (and nothing wakes) while nobody is looking.
+    private func reconcileRefreshTimers() {
+        guard snapshot.phase == .ready else { return }
+        let ordered = features.values.sorted { $0.loadPriority < $1.loadPriority }
+        let plan = RefreshScheduler.plan(ordered.map { ($0.id, $0.refreshPolicy) },
+                                         watching: watching, menuBarBattery: menuBarBattery)
+        for (interval, timer) in refreshTimers where plan[interval] != timer.members {
+            timer.task.cancel()
+            refreshTimers[interval] = nil
+        }
+        for (interval, members) in plan where refreshTimers[interval] == nil {
             let period = intervalOverride ?? interval
-            tasks.append(Task { [weak self] in
+            let task = Task { [weak self] in
                 while !Task.isCancelled {
                     try? await Task.sleep(for: period)
                     guard let self, !Task.isCancelled else { return }
-                    await self.periodicTick(id)
+                    await self.refreshTick(members)
                 }
-            })
+            }
+            refreshTimers[interval] = (members, task)
         }
     }
 
-    private func periodicTick(_ id: FeatureID) async {
-        guard RefreshScheduler.shouldRun(id, watching: watching, menuBarBattery: menuBarBattery) else { return }
+    private func refreshTick(_ members: [FeatureID]) async {
         // A partial re-read: NoiseModes, for one, re-reads only the active mode.
-        await load(id, refreshing: true)
+        for id in members { await load(id, refreshing: true) }
     }
 
     private func didClose(_ reason: String) async {
@@ -210,6 +231,8 @@ public actor DeviceSession {
         snapshot.phase = .closed(reason: reason)
         tasks.forEach { $0.cancel() }
         tasks.removeAll()
+        refreshTimers.values.forEach { $0.task.cancel() }
+        refreshTimers.removeAll()
         await hub.finish(reason: reason)
         publish()
         sink.finish()

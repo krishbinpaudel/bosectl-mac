@@ -262,6 +262,46 @@ actor SnapshotRecorder {
         #expect(!RefreshScheduler.shouldRun(ImmersiveAudio.id, watching: false, menuBarBattery: true))
     }
 
+    let policies: [(FeatureID, RefreshPolicy)] = [
+        (Battery.id, .periodic(.seconds(60))),
+        (PairedDevices.id, .periodic(.seconds(60))),
+        (NoiseModes.id, .liveWhileWatching),
+        (NoiseCancelling.id, .liveWhileWatching),
+        (ImmersiveAudio.id, .liveWhileWatching),
+        (Equalizer.id, .onDemand),
+    ]
+
+    @Test func planIsEmptyWhenNobodyIsLooking() {
+        #expect(RefreshScheduler.plan(policies, watching: false, menuBarBattery: false).isEmpty)
+    }
+
+    @Test func planReadsOnlyBatteryRarelyForTheMenuBar() {
+        let plan = RefreshScheduler.plan(policies, watching: false, menuBarBattery: true)
+        #expect(plan == [RefreshScheduler.backgroundBatteryInterval: [Battery.id]])
+        #expect(RefreshScheduler.backgroundBatteryInterval == .seconds(300))
+    }
+
+    @Test func planGroupsByIntervalWhileWatching() {
+        let plan = RefreshScheduler.plan(policies, watching: true, menuBarBattery: true)
+        #expect(plan == [
+            .seconds(2): [NoiseModes.id, NoiseCancelling.id, ImmersiveAudio.id],
+            .seconds(60): [Battery.id, PairedDevices.id],
+        ])
+    }
+
+    @Test func sessionRunsTimersOnlyWhenNeeded() async throws {
+        let (session, _) = await startSession(PreviewFixtures.qcHeadphones(), identity: PreviewFixtures.qc2Identity)
+        defer { withExtendedLifetime(session) {} }
+        #expect(await session.refreshTimerIntervals.isEmpty)
+        await session.setMenuBarBatteryVisible(true)
+        #expect(await session.refreshTimerIntervals == [.seconds(300)])
+        await session.setWatching(true)
+        #expect(await session.refreshTimerIntervals == [.seconds(2), .seconds(60)])
+        await session.setWatching(false)
+        await session.setMenuBarBatteryVisible(false)
+        #expect(await session.refreshTimerIntervals.isEmpty)
+    }
+
     @Test func refreshPolicyRules() {
         #expect(RefreshScheduler.shouldRun(Battery.id, watching: false, menuBarBattery: true))
         #expect(!RefreshScheduler.shouldRun(PairedDevices.id, watching: false, menuBarBattery: true))
