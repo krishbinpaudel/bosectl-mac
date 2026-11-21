@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.0.0 — unreleased
+
+A ground-up rebuild for stability and extensibility. Behaviour you rely on is
+unchanged: opening BoseBuddy never starts an audio connection, switching drops
+the non-Mac device by default, and settings carry over.
+
+**Requires macOS 26.**
+
+- **Layered Swift package.** Protocol, transport, device features, system
+  integration and UI are separate modules with one-way dependencies and their
+  own tests (140+ unit tests; no hardware needed).
+- **Event-driven Bluetooth.** The RFCOMM channel lives on a dedicated thread
+  that sleeps until Bluetooth has something to say. The 8 ms busy-wait loop is
+  gone.
+- **Replies are matched to requests.** Status updates the headphones send on
+  their own (battery, mode, devices) now reach the app instead of being
+  dropped or mistaken for a reply.
+- **No fixed sleeps.** Commands are confirmed by the device's reply, a
+  notification, or a bounded read-back, not "sleep and hope".
+- **No polling watchdog.** The 2-second CoreAudio timer and the App Nap opt-out
+  are removed; macOS audio and Bluetooth connect/disconnect events drive
+  everything. Periodic reads (battery, devices) happen only while the panel
+  is open or the menu bar shows the battery.
+- **Capability discovery.** Features appear only when the headphones support
+  them; adding a feature or a product is a local change.
+- **Products recognised by Bluetooth Device ID** (Bose vendor ID) instead of
+  name matching.
+- **No reconnect loop.** After the link drops BoseBuddy waits for macOS to
+  report the headphones again, the Mac to wake, or a click on Connect.
+- **Liquid Glass** baseline for the panel and setup guide.
+- **`bose-probe`**: a read-only tool that records every function the connected
+  headphones answer, for adding features and products from evidence.
+- Removed the debug launch flags (`--selftest`, `--switch-test`, `--render`,
+  …); use `make test`, `make probe` and `--snapshot`.
+
 ## 1.1.4 — 2026-11-08
 
 - Hide unnamed MAC-only entries in the paired-device list by default. These

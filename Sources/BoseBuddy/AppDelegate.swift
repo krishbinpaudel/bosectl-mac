@@ -89,11 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func renderSnapshot(to path: String) async {
         let model = AppModel.preview()
         model.coordinator.start()
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(5)
-        while model.snapshot?.phase != .ready, clock.now < deadline {
-            try? await clock.sleep(for: .milliseconds(50))
-        }
+        await Self.waitUntilReady(model)
         let hosting = NSHostingView(rootView: PopoverView(model: model, actions: PopoverActions()))
         hosting.frame.size = hosting.fittingSize
         let window = NSWindow(contentRect: hosting.frame, styleMask: [.titled, .fullSizeContentView],
@@ -102,7 +98,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = hosting
         window.center()
         window.orderFrontRegardless()
-        try? await clock.sleep(for: .milliseconds(800))
+        // Give the window server time to composite the first frame. This is a
+        // render settle for screen capture, not a wait on device state.
+        try? await Task.sleep(for: .milliseconds(800))
         // Glass is composited by the window server, so prefer capturing the
         // real window (needs Screen Recording permission); otherwise fall back
         // to the view's backing store, which omits glass surfaces.
@@ -115,6 +113,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
+    /// Resumes when the model's session reaches `.ready`, driven by observation.
+    fileprivate static func waitUntilReady(_ model: AppModel) async {
+        for await phase in Observations({ model.snapshot?.phase }) where phase == .ready { return }
+    }
+
     fileprivate static func captureWindow(_ windowNumber: Int, to path: String) -> Bool {
         let capture = Process()
         capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")

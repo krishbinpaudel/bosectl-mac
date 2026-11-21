@@ -1,30 +1,19 @@
 #!/bin/bash
+# Builds dist/BoseBuddy.app: a universal (arm64 + x86_64), ad-hoc signed bundle.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 APP="dist/BoseBuddy.app"
+BIN="$APP/Contents/MacOS/BoseBuddy"
+ARCHS=(--arch arm64 --arch x86_64)
+
+echo "Compiling (arm64 + x86_64)..."
+swift build -c release "${ARCHS[@]}" --product BoseBuddy
+PRODUCT="$(swift build -c release "${ARCHS[@]}" --show-bin-path)/BoseBuddy"
+
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-
-SOURCES=$(find Legacy -name '*.swift' | sort)
-BIN="$APP/Contents/MacOS/BoseBuddy"
-
-build_arch() {
-  local arch="$1"
-  echo "Compiling $arch..."
-  swiftc -O -whole-module-optimization -swift-version 5 \
-    -target "${arch}-apple-macos14.0" \
-    -framework AppKit -framework SwiftUI -framework IOBluetooth \
-    -framework CoreBluetooth -framework ServiceManagement \
-    $SOURCES -o "$APP/Contents/MacOS/BoseBuddy-$arch"
-}
-
-build_arch arm64
-build_arch x86_64
-lipo -create "$APP/Contents/MacOS/BoseBuddy-arm64" \
-             "$APP/Contents/MacOS/BoseBuddy-x86_64" \
-     -output "$BIN"
-rm -f "$APP/Contents/MacOS/BoseBuddy-arm64" "$APP/Contents/MacOS/BoseBuddy-x86_64"
+cp "$PRODUCT" "$BIN"
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 for resource in AppIcon.icns MenuIcon.png MenuIcon@2x.png MenuIcon@3x.png; do

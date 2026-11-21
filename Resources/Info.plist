@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>BoseBuddy</string>
 	<key>CFBundleExecutable</key>
 	<string>BoseBuddy</string>
 	<key>CFBundleIconFile</key>
@@ -14,18 +16,16 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>BoseBuddy</string>
-	<key>CFBundleDisplayName</key>
-	<string>BoseBuddy</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.4</string>
+	<string>2.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>14.0</string>
+	<string>26.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>

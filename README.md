@@ -63,7 +63,7 @@ If a model does not connect, open an issue with
 - 3-band EQ and sidetone where supported.
 - Multipoint on/off and pairing mode.
 - Menu bar battery, launch at login, local diagnostics.
-- Universal binary (Apple Silicon + Intel), macOS 14+.
+- Universal binary (Apple Silicon + Intel), macOS 26+ (Liquid Glass).
 - **No separate pairing step** — the app uses the Mac’s normal Bluetooth pairing.
 
 ## Install
@@ -235,15 +235,19 @@ peer, and audio-profile transitions.
 
 ## Build from source
 
-Requirements: macOS 14+, Xcode command line tools (Swift 5.9+).
+Requirements: macOS 26+, Xcode 26+ (Swift 6.2+).
 
 ```sh
 git clone https://github.com/anmolsdua/BoseBuddy.git
 cd BoseBuddy
+make test       # unit tests, no hardware needed
 make build      # dist/BoseBuddy.app (universal)
 make package    # dist/release/*.zip, *.dmg, source zip
-make selftest   # headless BMAP check against paired headphones
+make probe      # read-only dump of what the connected headphones support
 ```
+
+`swift run BoseBuddy --snapshot out.png` renders the panel against a
+simulated QC Headphones, without hardware.
 
 `make install` copies the app to `/Applications` and launches it.
 
@@ -256,22 +260,33 @@ designated => identifier "com.bosebuddy.app"
 That keeps the Bluetooth TCC grant stable across rebuilds. The app is not
 notarized.
 
-### Repository layout
+### Architecture
+
+BoseBuddy is a Swift package with strictly downward dependencies. Each layer
+is tested on its own; everything above the transport runs against a scripted
+fake device in tests.
 
 ```
-BoseBuddy/
-  Sources/
-    Bose/            BMAP codec, RFCOMM transport, controller
-    UI/              menu bar panel, setup guide
-    System/          CoreAudio monitor, logging
-    AppDelegate.swift
-    main.swift
-  Resources/         Info.plist, icons
-  docs/              screenshots
-  build.sh           universal build
-  package.sh         zip + dmg + source zip
-  Makefile
+BoseBuddy (app shell) ─▶ BoseBuddyCore ─▶ BoseKit ─▶ BoseTransport ─▶ BMAP
+                              └────────▶ BoseSystem ─┘
+bose-probe (CLI) ─▶ BoseKit, BoseSystem
 ```
+
+| Module | Responsibility |
+|---|---|
+| `BMAP` | Pure protocol: packets, streaming framer, bounds-checked byte readers. No I/O. |
+| `BoseTransport` | RFCOMM channel on a dedicated Bluetooth thread (event-driven, no polling) and the request correlator: one request in flight, replies matched by address, unsolicited packets published as notifications, deadlines and link loss handled exactly once. |
+| `BoseKit` | Device session: capability discovery, one module per feature (`Features/`), product profiles as data, the peer-switch policy. |
+| `BoseSystem` | macOS integration: paired-device discovery by Bluetooth Device ID (vendor `0x009E`), CoreAudio route observer, preferences, logging. |
+| `BoseBuddyCore` | `AppModel`, `ConnectionCoordinator` (when to attach), SwiftUI views. |
+
+**Adding a feature:** create one type conforming to `Feature` in
+`Sources/BoseKit/Features/` and add it to `FeatureRegistry`. The session
+instantiates it only if the connected device supports its functions.
+
+**Adding a product:** add a `ProductProfile` to `ProductProfiles.known` with
+its product ID and anything discovery can't tell (channel order, labels,
+quirks). Run `make probe` to capture what it supports.
 
 ## Protocol
 
@@ -283,7 +298,7 @@ BoseBuddy talks BMAP over Bluetooth RFCOMM:
 | Item | Value |
 |---|---|
 | Transport | RFCOMM (SPP) |
-| Channel | 8 |
+| Channel | Advertised Serial Port channel, then 8, 2, 9 |
 | Connection | The Mac’s existing pairing |
 
 Device management commands:

@@ -46,6 +46,8 @@ STAGE=$(mktemp -d)
 mkdir -p "$STAGE/BoseBuddy"
 rsync -a \
   --exclude 'dist/' \
+  --exclude '.build/' \
+  --exclude '.superpowers/' \
   --exclude '.git/' \
   --exclude '.DS_Store' \
   --exclude '*.zip' \

@@ -1,5 +1,7 @@
 # Installing BoseBuddy (unsigned build)
 
+**Requires macOS 26 or later.** BoseBuddy 1.1.x supports macOS 14–15.
+
 BoseBuddy is **ad-hoc signed, not notarized**. There is no Apple Developer ID
 behind this build, so macOS Gatekeeper will block the first launch. That is
 expected — it is not a damaged download.
