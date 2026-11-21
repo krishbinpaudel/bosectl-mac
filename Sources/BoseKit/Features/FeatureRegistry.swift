@@ -6,5 +6,10 @@ public enum FeatureRegistry {
         Battery.self,
         AudioSource.self,
         NoiseModes.self,
+        Equalizer.self,
+        Sidetone.self,
+        Multipoint.self,
+        PairingMode.self,
+        Power.self,
     ]
 }
