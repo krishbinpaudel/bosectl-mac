@@ -1,4 +1,5 @@
 import BMAP
+@preconcurrency import IOBluetooth
 import Foundation
 import Testing
 @testable import BoseSystem
@@ -129,5 +130,19 @@ private func scratchURL() -> URL {
     @Test func noEvidenceMeansNoCandidate() {
         let list = [PairedHeadphones(address: address, name: "Bosekrish", connected: false, identity: nil)]
         #expect(PairedHeadphonesLocator.attachable(list) { _ in false } == nil)
+    }
+}
+
+/// macOS 26 delivers IOBluetooth connect/disconnect callbacks on its own
+/// coordinator queue, not the main thread (crash reports 2026-11-21).
+@Suite struct BluetoothConnectionObserverTests {
+    @Test func acceptsCallbacksOnABackgroundQueue() async throws {
+        let observer = BluetoothConnectionObserver()
+        let device = try #require(IOBluetoothDevice(addressString: "68-f2-1f-d7-03-d0"))
+        var events = observer.events.makeAsyncIterator()
+        DispatchQueue(label: "test.coordinatorQueue").async {
+            observer.perform(NSSelectorFromString("deviceConnected:device:"), with: nil, with: device)
+        }
+        #expect(await events.next() == .connected(BluetoothAddress(string: "68:F2:1F:D7:03:D0")!))
     }
 }

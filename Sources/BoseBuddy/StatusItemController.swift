@@ -43,7 +43,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.contentViewController?.view.window?.makeKey()
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
             [weak self] _ in
-            MainActor.assumeIsolated { self?.popover.performClose(nil) }
+            // Hop explicitly rather than assume which thread AppKit uses.
+            Task { @MainActor in self?.popover.performClose(nil) }
         }
         model.popoverOpened()
     }

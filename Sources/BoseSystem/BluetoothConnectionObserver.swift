@@ -1,48 +1,60 @@
 import BMAP
 import Foundation
-import IOBluetooth
+@preconcurrency import IOBluetooth
+import Synchronization
 
 /// Baseband connect / disconnect events for any Bluetooth device, so the app
 /// can attach when the headphones connect instead of polling.
 ///
-/// IOBluetooth notifications are delivered on the registering thread's run
-/// loop, so registration happens on the main actor.
-@MainActor
-public final class BluetoothConnectionObserver: NSObject {
+/// Threading: on macOS 26, IOBluetooth delivers these callbacks on its own
+/// coordinator queue, not the thread that registered (earlier releases used
+/// the registering run loop). The callbacks are therefore nonisolated: they
+/// copy the address out immediately and yield it on a thread-safe stream;
+/// the only shared state, the per-device disconnect registrations, is locked.
+public final class BluetoothConnectionObserver: NSObject, Sendable {
     public enum Event: Sendable, Equatable {
         case connected(BluetoothAddress)
         case disconnected(BluetoothAddress)
     }
 
-    public nonisolated let events: AsyncStream<Event>
+    /// An IOBluetooth registration handle. Only ever used to unregister.
+    private struct Registration: @unchecked Sendable {
+        let notification: IOBluetoothUserNotification
+    }
+
+    public let events: AsyncStream<Event>
     private let sink: AsyncStream<Event>.Continuation
-    private var connectRegistration: IOBluetoothUserNotification?
-    private var disconnectRegistrations: [BluetoothAddress: IOBluetoothUserNotification] = [:]
+    private let connectRegistration = Mutex<Registration?>(nil)
+    private let disconnectRegistrations = Mutex<[BluetoothAddress: Registration]>([:])
 
     public override init() {
         (events, sink) = AsyncStream.makeStream()
         super.init()
-        connectRegistration = IOBluetoothDevice.register(forConnectNotifications: self,
-                                                         selector: #selector(deviceConnected(_:device:)))
+        let registration = IOBluetoothDevice.register(forConnectNotifications: self,
+                                                      selector: #selector(deviceConnected(_:device:)))
+        connectRegistration.withLock { $0 = registration.map(Registration.init) }
     }
 
-    isolated deinit {
-        connectRegistration?.unregister()
-        disconnectRegistrations.values.forEach { $0.unregister() }
+    deinit {
+        connectRegistration.withLock { $0?.notification.unregister() }
+        disconnectRegistrations.withLock { $0.values.forEach { $0.notification.unregister() } }
         sink.finish()
     }
 
-    @objc private func deviceConnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        guard let raw = device.addressString, let address = BluetoothAddress(string: raw) else { return }
-        disconnectRegistrations[address]?.unregister()
-        disconnectRegistrations[address] = device.register(forDisconnectNotification: self,
-                                                           selector: #selector(deviceDisconnected(_:device:)))
+    @objc private func deviceConnected(_ notification: IOBluetoothUserNotification?, device: IOBluetoothDevice?) {
+        guard let device, let raw = device.addressString, let address = BluetoothAddress(string: raw) else { return }
+        let registration = device.register(forDisconnectNotification: self,
+                                           selector: #selector(deviceDisconnected(_:device:)))
+        disconnectRegistrations.withLock { registrations in
+            registrations[address]?.notification.unregister()
+            registrations[address] = registration.map(Registration.init)
+        }
         sink.yield(.connected(address))
     }
 
-    @objc private func deviceDisconnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        guard let raw = device.addressString, let address = BluetoothAddress(string: raw) else { return }
-        disconnectRegistrations.removeValue(forKey: address)?.unregister()
+    @objc private func deviceDisconnected(_ notification: IOBluetoothUserNotification?, device: IOBluetoothDevice?) {
+        guard let device, let raw = device.addressString, let address = BluetoothAddress(string: raw) else { return }
+        disconnectRegistrations.withLock { $0.removeValue(forKey: address)?.notification.unregister() }
         sink.yield(.disconnected(address))
     }
 }
