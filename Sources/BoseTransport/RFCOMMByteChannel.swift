@@ -76,8 +76,13 @@ public final class RFCOMMByteChannel: NSObject, ByteChannel, IOBluetoothRFCOMMCh
         super.init()
     }
 
-    /// Opens a BMAP channel to an already-connected device. Never creates a
-    /// new baseband (audio) connection.
+    /// Opens a BMAP channel to a device the caller has evidence is connected.
+    ///
+    /// The caller must check first: opening a channel to a disconnected device
+    /// pages it and can take it from another source. This doesn't re-check
+    /// `IOBluetoothDevice.isConnected()` because that flag is unreliable on
+    /// current macOS (listing paired devices resets it to false process-wide);
+    /// callers combine it with CoreAudio evidence instead.
     ///
     /// Channel order: the device's advertised Serial Port channel, then
     /// `preferredChannels`, without repeats.
@@ -118,10 +123,6 @@ public final class RFCOMMByteChannel: NSObject, ByteChannel, IOBluetoothRFCOMMCh
         let addressString = address.bytes.map { String(format: "%02x", $0) }.joined(separator: "-")
         guard let device = IOBluetoothDevice(addressString: addressString) else {
             completion(.failure(.openFailed(.notPaired)))
-            return
-        }
-        guard device.isConnected() else {
-            completion(.failure(.openFailed(.notConnected)))
             return
         }
         self.device = device

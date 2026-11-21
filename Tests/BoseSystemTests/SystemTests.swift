@@ -80,3 +80,42 @@ private func scratchURL() -> URL {
         #expect(!AudioRouteObserver.uid("AC-BF-71-12-34-57:output", matches: address))
     }
 }
+
+@Suite struct PairedHeadphonesSelectionTests {
+    let address = BluetoothAddress(string: "68:F2:1F:D7:03:D0")!
+    let other = BluetoothAddress(string: "AC:BF:71:12:34:56")!
+
+    @Test func mergesDuplicateEntriesForOneAddress() {
+        // IOBluetooth lists dual-mode headphones twice under one address.
+        let entries = [
+            PairedHeadphones(address: address, name: "Bosekrish", connected: false, identity: nil),
+            PairedHeadphones(address: address, name: "Bosekrish", connected: true,
+                             identity: .init(vendorID: 0x9E, productID: 0x4083)),
+        ]
+        let merged = PairedHeadphonesLocator.merge(entries)
+        #expect(merged.count == 1)
+        #expect(merged.first?.connected == true)
+        #expect(merged.first?.identity?.productID == 0x4083)
+    }
+
+    @Test func audioRouteCountsAsConnectedWhenFlagIsWrong() {
+        // After pairedDevices(), IOBluetooth reports connected=false even for
+        // connected headphones; a CoreAudio output for the address is the evidence.
+        let list = [PairedHeadphones(address: address, name: "Bosekrish", connected: false, identity: nil)]
+        let chosen = PairedHeadphonesLocator.attachable(list) { $0 == address }
+        #expect(chosen?.address == address)
+    }
+
+    @Test func prefersReportedConnectionThenAudio() {
+        let list = [
+            PairedHeadphones(address: other, name: "A", connected: false, identity: nil),
+            PairedHeadphones(address: address, name: "B", connected: true, identity: nil),
+        ]
+        #expect(PairedHeadphonesLocator.attachable(list) { $0 == other }?.address == address)
+    }
+
+    @Test func noEvidenceMeansNoCandidate() {
+        let list = [PairedHeadphones(address: address, name: "Bosekrish", connected: false, identity: nil)]
+        #expect(PairedHeadphonesLocator.attachable(list) { _ in false } == nil)
+    }
+}

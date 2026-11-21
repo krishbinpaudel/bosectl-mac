@@ -58,8 +58,9 @@ public final class ConnectionCoordinator {
     public func userRequestedConnect() async {
         guard !isBusy else { return }
         let paired = await environment.pairedHeadphones()
-        guard let target = paired.first(where: \.connected)
-            ?? paired.first(where: { environment.audioAvailable(for: $0.address) }) else {
+        guard let target = PairedHeadphonesLocator.attachable(paired, hasAudioRoute: {
+            environment.audioAvailable(for: $0)
+        }) else {
             state = .failed(.headphonesNotConnected)
             return
         }
@@ -101,8 +102,9 @@ public final class ConnectionCoordinator {
     private func attachIfAvailable() async {
         guard !isBusy else { return }
         let paired = await environment.pairedHeadphones()
-        guard let target = paired.first(where: \.connected)
-            ?? paired.first(where: { environment.audioAvailable(for: $0.address) }) else { return }
+        guard let target = PairedHeadphonesLocator.attachable(paired, hasAudioRoute: {
+            environment.audioAvailable(for: $0)
+        }) else { return }
         await attach(target, userInitiated: false)
     }
 

@@ -63,7 +63,8 @@ func parseAddress(_ text: String) throws -> FunctionAddress {
 
 func connectedHeadphones() async throws -> PairedHeadphones {
     let all = await PairedHeadphonesLocator.find()
-    guard let target = all.first(where: \.connected) else {
+    let audio = AudioRouteObserver()
+    guard let target = PairedHeadphonesLocator.attachable(all, hasAudioRoute: { audio.isOutputAvailable(for: $0) }) else {
         throw ProbeFailure(description: all.isEmpty
             ? "No paired Bose headphones found."
             : "Bose headphones are paired but not connected to this Mac.")
@@ -93,9 +94,12 @@ func get(_ correlator: RequestCorrelator, _ address: FunctionAddress, _ payload:
 
 func list() async {
     let all = await PairedHeadphonesLocator.find()
+    let audio = AudioRouteObserver()
     if all.isEmpty { print("No paired Bose headphones found.") }
     for headphones in all {
-        print("\(headphones.address)  \(headphones.connected ? "connected   " : "disconnected")  "
+        // IOBluetooth's flag is only trustworthy when true; a CoreAudio output also proves a connection.
+        let state = headphones.connected ? "connected  " : audio.isOutputAvailable(for: headphones.address) ? "audio route" : "no link    "
+        print("\(headphones.address)  \(state)  "
               + "\(headphones.identity.map(String.init(describing:)) ?? "no Device ID record")  \(headphones.name)")
     }
 }

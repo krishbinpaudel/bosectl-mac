@@ -7,7 +7,10 @@ import IOBluetooth
 public struct PairedHeadphones: Sendable, Equatable, Identifiable {
     public let address: BluetoothAddress
     public var name: String
-    /// Has a baseband connection to this Mac right now.
+    /// IOBluetooth's connection flag. Only `true` is trustworthy: on current
+    /// macOS, listing paired devices resets every device object's flag to
+    /// `false` for the rest of the process. Use `PairedHeadphonesLocator.attachable`,
+    /// which also accepts a CoreAudio output as evidence of a connection.
     public var connected: Bool
     /// From the Device ID record; nil if macOS hasn't cached it.
     public var identity: ProductIdentity?
@@ -28,6 +31,30 @@ public enum PairedHeadphonesLocator {
         await Task.detached(priority: .utility) { scan() }.value
     }
 
+    /// The headphones to attach to: one IOBluetooth reports connected, else one
+    /// macOS has as an audio output. nil when there's no evidence of a
+    /// connection, because opening a channel to a disconnected device would
+    /// page it and could take it from another device.
+    public static func attachable(_ paired: [PairedHeadphones],
+                                  hasAudioRoute: (BluetoothAddress) -> Bool) -> PairedHeadphones? {
+        paired.first(where: \.connected) ?? paired.first { hasAudioRoute($0.address) }
+    }
+
+    /// Collapses entries that share an address (IOBluetooth lists dual-mode
+    /// headphones twice), keeping any positive connection flag and identity.
+    static func merge(_ entries: [PairedHeadphones]) -> [PairedHeadphones] {
+        var merged: [PairedHeadphones] = []
+        for entry in entries {
+            if let index = merged.firstIndex(where: { $0.address == entry.address }) {
+                merged[index].connected = merged[index].connected || entry.connected
+                merged[index].identity = merged[index].identity ?? entry.identity
+            } else {
+                merged.append(entry)
+            }
+        }
+        return merged
+    }
+
     private static func scan() -> [PairedHeadphones] {
         let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
         let found = devices.compactMap { device -> PairedHeadphones? in
@@ -44,7 +71,7 @@ public enum PairedHeadphonesLocator {
             return PairedHeadphones(address: address, name: cleanName(name), connected: device.isConnected(),
                                     identity: identity)
         }
-        return found.sorted { lhs, rhs in
+        return merge(found).sorted { lhs, rhs in
             if lhs.connected != rhs.connected { return lhs.connected }
             return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
         }
