@@ -6,7 +6,11 @@ A ground-up rebuild for stability and extensibility. Behaviour you rely on is
 unchanged: opening BoseBuddy never starts an audio connection, switching drops
 the non-Mac device by default, and settings carry over.
 
-**Requires macOS 26.**
+**Requires macOS 26 on Apple silicon.**
+
+- **Spotlight, Siri and Shortcuts actions.** Type or say “Set Bose ANC off”,
+  “Set Bose to Aware”, “Connect iPhone to Bose” or “Bose battery”. Actions
+  resolve against the headphones' own modes and paired devices.
 
 - **Layered Swift package.** Protocol, transport, device features, system
   integration and UI are separate modules with one-way dependencies and their

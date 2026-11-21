@@ -22,6 +22,21 @@
 	<string>2.0.0</string>
 	<key>CFBundleVersion</key>
 	<string>2</string>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Bose</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Bose Buddy</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>headphones</string>
+		</dict>
+	</array>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>

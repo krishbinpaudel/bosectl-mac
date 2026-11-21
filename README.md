@@ -63,7 +63,7 @@ If a model does not connect, open an issue with
 - 3-band EQ and sidetone where supported.
 - Multipoint on/off and pairing mode.
 - Menu bar battery, launch at login, local diagnostics.
-- Universal binary (Apple Silicon + Intel), macOS 26+ (Liquid Glass).
+- Apple silicon, macOS 26+ (Liquid Glass).
 - **No separate pairing step** — the app uses the Mac’s normal Bluetooth pairing.
 
 ## Install
@@ -241,7 +241,7 @@ Requirements: macOS 26+, Xcode 26+ (Swift 6.2+).
 git clone https://github.com/anmolsdua/BoseBuddy.git
 cd BoseBuddy
 make test       # unit tests, no hardware needed
-make build      # dist/BoseBuddy.app (universal)
+make build      # dist/BoseBuddy.app (Apple silicon)
 make package    # dist/release/*.zip, *.dmg, source zip
 make probe      # read-only dump of what the connected headphones support
 ```

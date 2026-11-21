@@ -315,3 +315,59 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(draft.userMoved(to: -4) == nil)
     }
 }
+
+@Suite @MainActor struct CommandTests {
+    private func readyApp(_ env: FakeEnvironment = FakeEnvironment()) async -> AppModel {
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        _ = await eventually { coordinator.snapshot?.phase == .ready }
+        return model
+    }
+
+    @Test func ancOffSelectsAware() async throws {
+        let model = await readyApp()
+        let mode = try await model.setNoiseCancellation(false)
+        #expect(mode.name == "Aware")
+        #expect(await eventually { model.snapshot?[NoiseModes.self]?.current == 1 })
+    }
+
+    @Test func modeByPhrase() async throws {
+        let model = await readyApp()
+        #expect(try await model.setNoiseMode("quiet").index == 0)
+    }
+
+    @Test func unknownModeListsChoices() async {
+        let model = await readyApp()
+        await #expect(throws: CommandError.unknownMode("party", available: ["Quiet", "Aware"])) {
+            try await model.setNoiseMode("party")
+        }
+    }
+
+    @Test func commandsFailClearlyWhenDisconnected() async {
+        let (model, coordinator) = makeApp(FakeEnvironment(connected: false, audio: false))
+        coordinator.start()
+        await #expect(throws: CommandError.notConnected) { try await model.setNoiseCancellation(true) }
+        #expect(throws: CommandError.notConnected) { try model.batteryStatus() }
+    }
+
+    @Test func connectDeviceByName() async throws {
+        let model = await readyApp()
+        let peer = try await model.connectDevice(named: "apad")
+        #expect(peer.address == PreviewFixtures.iPad)
+        #expect(await eventually {
+            model.snapshot?[PairedDevices.self]?.peers.first { $0.address == PreviewFixtures.iPad }?.connected == true
+        })
+    }
+
+    @Test func unknownDeviceIsReported() async {
+        let model = await readyApp()
+        await #expect(throws: CommandError.unknownDevice("watch")) { try await model.connectDevice(named: "watch") }
+    }
+
+    @Test func batteryStatusDescribesLevel() async throws {
+        let model = await readyApp()
+        let status = try model.batteryStatus()
+        #expect(status.percent == 30)
+        #expect(status.summary == "Bose QC Headphones is at 30%.")
+    }
+}

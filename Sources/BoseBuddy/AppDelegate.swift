@@ -1,5 +1,7 @@
+import AppIntents
 import AppKit
 import BoseBuddyCore
+import BoseKit
 import BoseSystem
 import SwiftUI
 
@@ -23,6 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let coordinator = ConnectionCoordinator(environment: environment)
         let model = AppModel(preferences: preferences, coordinator: coordinator, environment: environment)
         self.model = model
+        // Spotlight / Siri / Shortcuts actions run in this process against this model.
+        AppDependencyManager.shared.add(dependency: model)
+        Task { await Self.keepShortcutParametersCurrent(model) }
         statusItem = StatusItemController(model: model, actions: PopoverActions(
             openSetupGuide: { [weak self] in self?.showOnboarding() },
             openBluetoothSettings: { Self.openBluetoothSettings() },
@@ -106,6 +111,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
+    /// Phrases like "Set Bose to Aware" are built from the live modes and
+    /// devices; re-register them whenever those change.
+    fileprivate static func keepShortcutParametersCurrent(_ model: AppModel) async {
+        struct Vocabulary: Equatable {
+            var modes: [String]
+            var devices: [String]
+        }
+        let changes = Observations {
+            Vocabulary(modes: model.availableModes.map(\.name), devices: model.availablePeers.map(\.displayName))
+        }
+        var last: Vocabulary?
+        for await vocabulary in changes where vocabulary != last {
+            last = vocabulary
+            BoseBuddyShortcuts.updateAppShortcutParameters()
+        }
+    }
+
     /// Resumes when the model's session reaches `.ready`, driven by observation.
     fileprivate static func waitUntilReady(_ model: AppModel) async {
         for await phase in Observations({ model.snapshot?.phase }) where phase == .ready { return }
