@@ -44,6 +44,12 @@ public extension AppModel {
         snapshot?[ProductInfo.self]?.name ?? coordinator.headphones?.name ?? "Your headphones"
     }
 
+    /// Whether the connected headphones let their name be changed.
+    var canRename: Bool {
+        guard let snapshot = readySnapshot, snapshot[ProductInfo.self] != nil else { return false }
+        return ProductInfo.canRename(snapshot.capabilities)
+    }
+
     /// Current modes, for suggestions. Empty when not connected.
     var availableModes: [NoiseModes.Mode] { readySnapshot?[NoiseModes.self]?.modes ?? [] }
 

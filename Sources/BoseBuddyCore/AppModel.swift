@@ -10,6 +10,7 @@ public enum PendingAction: Hashable, Sendable {
     case mode
     case eq(band: Int)
     case sidetone
+    case rename
     case multipoint
     case immersive
     case cancelling
@@ -180,6 +181,19 @@ public final class AppModel {
                 try await feature.set(level, context: context)
             }
         }
+    }
+
+    /// Renames the headphones. Blank names are ignored; long ones are cut to
+    /// what the headphones accept.
+    public func rename(to name: String) async {
+        guard ProductInfo.encodedName(name) != nil else { return }
+        await run(.rename) { session in
+            try await session.perform(ProductInfo.self) { feature, context, state throws(TransportError) in
+                try await feature.rename(to: name, from: state, context: context)
+            }
+        }
+        // macOS learns the new Bluetooth name on its own; pick it up for the picker.
+        await coordinator.refreshPaired()
     }
 
     public func setMultipoint(_ enabled: Bool) async {

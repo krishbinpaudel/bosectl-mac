@@ -7,6 +7,7 @@ struct HeaderView: View {
     let model: AppModel
     let actions: PopoverActions
     @Binding var confirmPowerOff: Bool
+    @State private var renaming = false
 
     private var isAttached: Bool { model.coordinator.session != nil }
     private var battery: Battery.State? { isAttached ? model.snapshot?[Battery.self] : nil }
@@ -16,7 +17,15 @@ struct HeaderView: View {
             BatteryDisc(battery: battery, active: isAttached)
 
             VStack(alignment: .leading, spacing: 2) {
-                HeadphonesTitle(model: model)
+                if renaming {
+                    NameField(name: model.headphonesName) { name in
+                        renaming = false
+                        if let name { Task { await model.rename(to: name) } }
+                    }
+                } else {
+                    HeadphonesTitle(model: model)
+                        .onTapGesture(count: 2) { if model.canRename { renaming = true } }
+                }
                 HStack(spacing: 6) {
                     if let battery { BatteryLabel(state: battery) }
                     Text(subtitle)
@@ -30,7 +39,7 @@ struct HeaderView: View {
 
             Spacer(minLength: 4)
 
-            SettingsMenu(model: model, actions: actions, confirmPowerOff: $confirmPowerOff)
+            SettingsMenu(model: model, actions: actions, confirmPowerOff: $confirmPowerOff) { renaming = true }
         }
         .padding(.horizontal, Panel.inset)
         .padding(.top, 14)
@@ -101,6 +110,55 @@ struct HeadphonesTitle: View {
     }
 }
 
+/// Edits the headphones' name in place of the title, like renaming in Finder:
+/// Return or clicking away saves, Escape cancels.
+struct NameField: View {
+    let name: String
+    /// The new name, or nil when cancelled or unchanged.
+    let finish: (String?) -> Void
+
+    @State private var draft = ""
+    @State private var done = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("Headphones name", text: $draft)
+            .textFieldStyle(.plain)
+            .font(.title3.weight(.semibold))
+            .focused($focused)
+            .onAppear {
+                draft = name
+                focused = true
+            }
+            .onChange(of: draft) { _, value in
+                // Keep within what the headphones accept, as the user types.
+                if value.utf8.count > ProductInfo.maxNameBytes, let bytes = ProductInfo.encodedName(value) {
+                    draft = String(decoding: bytes, as: UTF8.self)
+                }
+            }
+            .onSubmit { commit() }
+            .onExitCommand { end(nil) }
+            .onChange(of: focused) { _, isFocused in if !isFocused { commit() } }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.08)))
+            .padding(.horizontal, -4)
+            .accessibilityLabel("Headphones name")
+    }
+
+    private func commit() {
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        end(trimmed.isEmpty || trimmed == name ? nil : trimmed)
+    }
+
+    /// Return then focus loss would otherwise both finish.
+    private func end(_ result: String?) {
+        guard !done else { return }
+        done = true
+        finish(result)
+    }
+}
+
 /// The headphone glyph on glass, ringed by the battery level. While charging,
 /// a highlight travels around the ring and a pulsing bolt sits on it.
 struct BatteryDisc: View {
@@ -113,15 +171,15 @@ struct BatteryDisc: View {
     var body: some View {
         ZStack {
             Image(systemName: "headphones")
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(active ? Color.primary : Color.secondary)
-                .frame(width: 46, height: 46)
+                .frame(width: 34, height: 34)
                 .glassEffect(.regular, in: .circle)
             Circle()
-                .stroke(Color.primary.opacity(0.08), lineWidth: 3)
+                .stroke(Color.primary.opacity(0.08), lineWidth: 2.5)
             Circle()
                 .trim(from: 0, to: CGFloat(battery?.percent ?? 0) / 100)
-                .stroke(ringColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(ringColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.smooth, value: battery?.percent)
             if charging && !reduceMotion {
@@ -129,17 +187,17 @@ struct BatteryDisc: View {
             }
             if charging {
                 Image(systemName: "bolt.fill")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 7, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 17, height: 17)
+                    .frame(width: 14, height: 14)
                     .background(Circle().fill(Color.green))
                     .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
                     .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
-                    .offset(x: 19, y: 19)
+                    .offset(x: 14, y: 14)
                     .transition(.scale.combined(with: .opacity))
             }
         }
-        .frame(width: 54, height: 54)
+        .frame(width: 40, height: 40)
         .animation(.spring(duration: 0.35), value: charging)
         .accessibilityHidden(true)
     }
@@ -169,7 +227,7 @@ struct ChargingSweep: View {
                 .stroke(
                     AngularGradient(colors: [Color.green.opacity(0), Color.white.opacity(0.95)],
                                     center: .center, startAngle: .degrees(0), endAngle: .degrees(0.22 * 360)),
-                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                    style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
                 )
                 .rotationEffect(.degrees(phase * 360 - 90))
                 .blendMode(.plusLighter)

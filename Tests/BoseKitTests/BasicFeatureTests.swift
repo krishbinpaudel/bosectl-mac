@@ -38,6 +38,37 @@ private func caps(_ addresses: Set<FunctionAddress>) -> CapabilitySet {
     }
 }
 
+@Suite struct RenameTests {
+    @Test func renameWritesTheNameAndKeepsFirmware() async throws {
+        let device = ScriptedDevice()
+        await device.reply(to: .init(1, 2)) { packet in [.status(.init(1, 2), [0x00] + packet.payload)] }
+        let feature = try #require(ProductInfo.make(capabilities: caps([.init(1, 2)]), profile: qc))
+        let before = ProductInfo.State(name: "Bosekrish", firmware: "1.0.6")
+        let after = try await feature.rename(to: "  Krish’s QC  ", from: before,
+                                             context: await makeContext(device, supporting: [.init(1, 2)]))
+        #expect(await device.writes.first { $0.op == .setGet }?.payload == Array("Krish’s QC".utf8))
+        #expect(after == ProductInfo.State(name: "Krish’s QC", firmware: "1.0.6"))
+    }
+
+    @Test func blankNamesAreRejected() {
+        #expect(ProductInfo.encodedName("   ") == nil)
+        #expect(ProductInfo.encodedName("") == nil)
+    }
+
+    @Test func longNamesAreCutOnACharacterBoundary() throws {
+        // 15 two-byte characters = 30 bytes; one more would pass the limit.
+        let name = String(repeating: "é", count: 20)
+        let bytes = try #require(ProductInfo.encodedName(name))
+        #expect(bytes.count <= ProductInfo.maxNameBytes)
+        #expect(String(bytes: bytes, encoding: .utf8) == String(repeating: "é", count: 15))
+    }
+
+    @Test func renameNeedsTheNameFunction() {
+        let feature = ProductInfo.make(capabilities: caps([.init(0, 5)]), profile: qc)
+        #expect(feature?.canRename == false)
+    }
+}
+
 @Suite struct BatteryTests {
     @Test func requiresBatteryLevel() {
         #expect(Battery.make(capabilities: caps([.init(2, 3)]), profile: qc) == nil)

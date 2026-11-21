@@ -59,7 +59,10 @@ public enum PreviewFixtures {
                                     overrides: [FunctionAddress: ScriptedDevice.Handler] = [:]) -> ScriptedDevice {
         var handlers: [FunctionAddress: ScriptedDevice.Handler] = [
             .init(0, 5): { _ in [.status(.init(0, 5), Array(model.read(\.firmware).utf8))] },
-            .init(1, 2): { _ in [.status(.init(1, 2), [0] + Array(model.read(\.name).utf8) + [0])] },
+            .init(1, 2): { packet in
+                if packet.op == .setGet { model.update { $0.name = String(decoding: packet.payload, as: UTF8.self) } }
+                return [.status(.init(1, 2), [0] + Array(model.read(\.name).utf8) + [0])]
+            },
             .init(2, 2): { _ in [.status(.init(2, 2), [model.read(\.battery)])] },
             .init(2, 3): { _ in [.status(.init(2, 3), [model.read(\.charging) ? 1 : 0])] },
             .init(2, 5): { _ in [.status(.init(2, 5), [model.read(\.charging) ? 1 : 0])] },

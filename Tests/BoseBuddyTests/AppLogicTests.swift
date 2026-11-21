@@ -304,6 +304,27 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(coordinator.lastLinkLoss == nil)
     }
 
+    @Test func renameUpdatesTheHeaderName() async {
+        let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.rename(to: "Krish QC")
+        #expect(model.message == nil)
+        #expect(model.headphonesName == "Krish QC")
+    }
+
+    @Test func blankRenameIsIgnored() async {
+        let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let before = model.headphonesName
+        await model.rename(to: "   ")
+        #expect(model.headphonesName == before)
+        #expect(model.message == nil)
+    }
+
     @Test func immersiveChangeRereadsCurrentMode() async {
         let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
         let (model, coordinator) = makeApp(env)

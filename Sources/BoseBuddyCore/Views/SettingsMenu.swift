@@ -7,12 +7,16 @@ struct SettingsMenu: View {
     let model: AppModel
     let actions: PopoverActions
     @Binding var confirmPowerOff: Bool
+    var rename: () -> Void = {}
 
     private var isConnected: Bool { model.coordinator.session != nil }
 
     var body: some View {
         @Bindable var preferences = model.preferences
         Menu {
+            if model.canRename {
+                Button("Rename Headphones…", action: rename)
+            }
             if isConnected {
                 Button("Refresh") { Task { await model.refresh() } }
                 if model.snapshot?.has(PairingMode.self) == true {
@@ -48,11 +52,13 @@ struct SettingsMenu: View {
             Button("Quit BoseBuddy") { actions.quit() }
         } label: {
             Image(systemName: "gearshape")
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(.secondary)
+                .frame(width: 26, height: 26)
+                .hoverHighlight()
         }
         .menuStyle(.button)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(.small)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel("Settings")

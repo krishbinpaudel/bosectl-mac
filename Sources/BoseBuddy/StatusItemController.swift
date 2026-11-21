@@ -91,8 +91,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private func handleLocal(_ event: NSEvent) {
         if event.type == .keyDown {
             // 53 = Escape. Only when the panel itself has focus, so Escape in
-            // the panel's alert dismisses the alert, not the panel.
-            if event.keyCode == 53, event.window === panelWindow { handle(.escapeKey) }
+            // the panel's alert dismisses the alert, not the panel. While a text
+            // field is editing (renaming), Escape cancels the edit instead.
+            let editingText = event.window?.firstResponder is NSText
+            if event.keyCode == 53, event.window === panelWindow, !editingText { handle(.escapeKey) }
             return
         }
         handle(classify(event.window))
