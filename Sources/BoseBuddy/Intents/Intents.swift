@@ -8,7 +8,8 @@ import BoseBuddyCore
 
 struct SetNoiseCancellingIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Noise Cancelling"
-    static let description = IntentDescription("Turns noise cancelling on (the quietest mode) or off (the most aware mode).")
+    static let description = IntentDescription("Turns noise cancelling on (the quietest mode) or off (the most aware mode).",
+                                                   searchKeywords: ["ANC", "noise cancelling", "noise cancellation", "quiet", "aware", "transparency", "Bose", "headphones"])
     static let openAppWhenRun = false
 
     @Parameter(title: "Noise Cancelling") var state: SwitchState
@@ -25,7 +26,8 @@ struct SetNoiseCancellingIntent: AppIntent {
 
 struct SetNoiseCancellingLevelIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Noise Cancelling Level"
-    static let description = IntentDescription("Sets how strongly the headphones cancel noise, from 0 (least) to 10 (most).")
+    static let description = IntentDescription("Sets how strongly the headphones cancel noise, from 0 (least) to 10 (most).",
+                                                   searchKeywords: ["ANC", "ANC level", "noise cancelling level", "noise", "Bose", "headphones"])
     static let openAppWhenRun = false
 
     @Parameter(title: "Level", inclusiveRange: (0, 10)) var level: Int
@@ -42,7 +44,8 @@ struct SetNoiseCancellingLevelIntent: AppIntent {
 
 struct SetImmersiveAudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Immersive Audio"
-    static let description = IntentDescription("Sets Bose Immersive Audio to off, still (fixed in the room) or motion (follows your head).")
+    static let description = IntentDescription("Sets Bose Immersive Audio to off, still (fixed in the room) or motion (follows your head).",
+                                                   searchKeywords: ["spatial audio", "immersive", "3D audio", "head tracking", "Bose", "headphones"])
     static let openAppWhenRun = false
 
     @Parameter(title: "Immersive Audio") var setting: ImmersiveSetting
@@ -59,7 +62,8 @@ struct SetImmersiveAudioIntent: AppIntent {
 
 struct SetShortcutButtonIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Shortcut Button"
-    static let description = IntentDescription("Chooses what the headphones' Shortcut button does when pressed and held.")
+    static let description = IntentDescription("Chooses what the headphones' Shortcut button does when pressed and held.",
+                                                   searchKeywords: ["shortcut button", "button", "action button", "Bose", "headphones"])
     static let openAppWhenRun = false
 
     @Parameter(title: "Action") var choice: ShortcutChoice
@@ -76,7 +80,8 @@ struct SetShortcutButtonIntent: AppIntent {
 
 struct SetNoiseModeIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Noise Mode"
-    static let description = IntentDescription("Switches the headphones to one of their noise-control modes.")
+    static let description = IntentDescription("Switches the headphones to one of their noise-control modes.",
+                                                   searchKeywords: ["mode", "noise mode", "quiet", "aware", "immersion", "cinema", "transparency", "ANC", "Bose", "headphones"])
     static let openAppWhenRun = false
 
     @Parameter(title: "Mode") var mode: NoiseModeEntity
@@ -93,7 +98,8 @@ struct SetNoiseModeIntent: AppIntent {
 
 struct ConnectDeviceIntent: AppIntent {
     static let title: LocalizedStringResource = "Connect Device to Headphones"
-    static let description = IntentDescription("Connects a paired phone, tablet or this Mac to the headphones, making room if both connections are in use.")
+    static let description = IntentDescription("Connects a paired phone, tablet or this Mac to the headphones, making room if both connections are in use.",
+                                                   searchKeywords: ["connect", "switch device", "bluetooth", "iPhone", "iPad", "Bose", "headphones"])
     static let openAppWhenRun = false
 
     @Parameter(title: "Device") var device: DeviceEntity
@@ -110,7 +116,8 @@ struct ConnectDeviceIntent: AppIntent {
 
 struct DisconnectDeviceIntent: AppIntent {
     static let title: LocalizedStringResource = "Disconnect Device from Headphones"
-    static let description = IntentDescription("Disconnects a phone, tablet or this Mac from the headphones.")
+    static let description = IntentDescription("Disconnects a phone, tablet or this Mac from the headphones.",
+                                                   searchKeywords: ["disconnect", "bluetooth", "Bose", "headphones"])
     static let openAppWhenRun = false
 
     @Parameter(title: "Device") var device: DeviceEntity
@@ -127,7 +134,8 @@ struct DisconnectDeviceIntent: AppIntent {
 
 struct SetMultipointIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Multipoint"
-    static let description = IntentDescription("Lets the headphones stay connected to two devices at once.")
+    static let description = IntentDescription("Lets the headphones stay connected to two devices at once.",
+                                                   searchKeywords: ["multipoint", "two devices", "dual connection", "bluetooth", "Bose", "headphones"])
     static let openAppWhenRun = false
 
     @Parameter(title: "Multipoint") var state: SwitchState
@@ -144,7 +152,8 @@ struct SetMultipointIntent: AppIntent {
 
 struct GetBatteryIntent: AppIntent {
     static let title: LocalizedStringResource = "Get Headphone Battery"
-    static let description = IntentDescription("Tells you how much battery the headphones have left.")
+    static let description = IntentDescription("Tells you how much battery the headphones have left.",
+                                                   searchKeywords: ["battery", "charge", "power", "Bose", "headphones"])
     static let openAppWhenRun = false
 
     @Dependency private var model: AppModel
@@ -168,6 +177,10 @@ struct BoseBuddyShortcuts: AppShortcutsProvider {
                 "Set \(.applicationName) ANC \(\.$state)",
                 "Turn \(.applicationName) ANC \(\.$state)",
                 "Turn \(.applicationName) noise cancelling \(\.$state)",
+                "\(.applicationName) ANC \(\.$state)",
+                "Turn \(\.$state) \(.applicationName) ANC",
+                "Turn \(\.$state) ANC on \(.applicationName)",
+                "Turn \(\.$state) noise cancelling on \(.applicationName)",
             ],
             shortTitle: "Noise Cancelling",
             systemImageName: "ear"
@@ -178,6 +191,8 @@ struct BoseBuddyShortcuts: AppShortcutsProvider {
                 "Set \(.applicationName) to \(\.$mode)",
                 "Switch \(.applicationName) to \(\.$mode)",
                 "\(.applicationName) \(\.$mode) mode",
+                "Switch to \(\.$mode) on \(.applicationName)",
+                "\(\.$mode) mode on \(.applicationName)",
             ],
             shortTitle: "Noise Mode",
             systemImageName: "waveform"
@@ -188,6 +203,8 @@ struct BoseBuddyShortcuts: AppShortcutsProvider {
                 "Set \(.applicationName) immersive audio \(\.$setting)",
                 "Set \(.applicationName) spatial audio \(\.$setting)",
                 "Turn \(.applicationName) immersive audio \(\.$setting)",
+                "\(.applicationName) spatial audio \(\.$setting)",
+                "Set spatial audio to \(\.$setting) on \(.applicationName)",
             ],
             shortTitle: "Immersive Audio",
             systemImageName: "person.spatialaudio.fill"
@@ -221,13 +238,19 @@ struct BoseBuddyShortcuts: AppShortcutsProvider {
             phrases: [
                 "\(.applicationName) battery",
                 "What's my \(.applicationName) battery",
+                "Battery of my \(.applicationName)",
+                "How much battery do my \(.applicationName) have",
             ],
             shortTitle: "Battery",
             systemImageName: "battery.75percent"
         )
         AppShortcut(
             intent: SetMultipointIntent(),
-            phrases: ["Turn \(.applicationName) multipoint \(\.$state)"],
+            phrases: [
+                "Turn \(.applicationName) multipoint \(\.$state)",
+                "\(.applicationName) multipoint \(\.$state)",
+                "Turn \(\.$state) multipoint on \(.applicationName)",
+            ],
             shortTitle: "Multipoint",
             systemImageName: "rectangle.connected.to.line.below"
         )
