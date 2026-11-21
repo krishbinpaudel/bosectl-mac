@@ -1,0 +1,74 @@
+import BMAP
+
+/// What discovery cannot tell us about a product. Profiles are data: adding a
+/// product means adding an entry here, not a code path.
+public struct ProductProfile: Sendable {
+    public enum Quirk: Sendable, Hashable {
+        /// Sidetone writes are `[0x01, level]` rather than `[level]`.
+        case sidetoneRequiresEnableByte
+    }
+
+    public var identity: ProductIdentity?
+    public var displayName: String
+    /// RFCOMM channels to try after the advertised Serial Port channel.
+    public var preferredChannels: [UInt8]
+    /// Capabilities assumed for this product when discovery is unavailable.
+    public var seedCapabilities: Set<FunctionAddress>
+    public var eqBandNames: [Int: String]
+    public var defaultModeNames: [Int: String]
+    public var quirks: Set<Quirk>
+
+    public init(identity: ProductIdentity?, displayName: String, preferredChannels: [UInt8],
+                seedCapabilities: Set<FunctionAddress>, eqBandNames: [Int: String],
+                defaultModeNames: [Int: String], quirks: Set<Quirk>) {
+        self.identity = identity
+        self.displayName = displayName
+        self.preferredChannels = preferredChannels
+        self.seedCapabilities = seedCapabilities
+        self.eqBandNames = eqBandNames
+        self.defaultModeNames = defaultModeNames
+        self.quirks = quirks
+    }
+}
+
+public enum ProductProfiles {
+    public static func profile(for identity: ProductIdentity?) -> ProductProfile {
+        guard let identity else { return generic }
+        return known.first { $0.identity == identity } ?? generic
+    }
+
+    public static let known: [ProductProfile] = [qcHeadphones2023]
+
+    private static let standardEQBandNames = [0: "Bass", 1: "Mid", 2: "Treble"]
+    private static let standardModeNames = [0: "Quiet", 1: "Aware", 2: "Immersion", 3: "Cinema"]
+
+    public static let generic = ProductProfile(
+        identity: nil,
+        displayName: "Bose headphones",
+        preferredChannels: [8, 2, 9],
+        seedCapabilities: [],
+        eqBandNames: standardEQBandNames,
+        defaultModeNames: standardModeNames,
+        quirks: [.sidetoneRequiresEnableByte]
+    )
+
+    /// Bose QuietComfort Headphones (2023), codename "prince".
+    /// Seed: every function BoseBuddy 1.1.4 used successfully on firmware 1.0.6.
+    public static let qcHeadphones2023 = ProductProfile(
+        identity: ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x4075),
+        displayName: "Bose QC Headphones",
+        preferredChannels: [8, 2, 9],
+        seedCapabilities: [
+            .init(0, 5),                                // firmware version
+            .init(1, 2), .init(1, 7), .init(1, 10), .init(1, 11), // name, EQ, multipoint, sidetone
+            .init(2, 2), .init(2, 3),                   // battery, charging
+            .init(4, 1), .init(4, 2), .init(4, 4), .init(4, 5), .init(4, 8), // peers, pairing
+            .init(5, 1),                                // audio source
+            .init(7, 4),                                // power
+            .init(31, 1), .init(31, 3), .init(31, 6),   // audio modes
+        ],
+        eqBandNames: standardEQBandNames,
+        defaultModeNames: standardModeNames,
+        quirks: [.sidetoneRequiresEnableByte]
+    )
+}

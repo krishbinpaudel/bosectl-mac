@@ -30,7 +30,7 @@ let package = Package(
         ),
 
         // Device session, capabilities, features, product profiles, policies.
-        .target(name: "BoseKit", dependencies: ["BoseTransport"], swiftSettings: strict),
+        .target(name: "BoseKit", dependencies: ["BMAP", "BoseTransport"], swiftSettings: strict),
 
         // macOS integration: Bluetooth discovery, CoreAudio, preferences, logging.
         .target(
@@ -54,8 +54,8 @@ let package = Package(
         .executableTarget(name: "bose-probe", dependencies: ["BoseKit", "BoseSystem"], swiftSettings: strict),
 
         .testTarget(name: "BMAPTests", dependencies: ["BMAP"], swiftSettings: strict),
-        .testTarget(name: "BoseTransportTests", dependencies: ["BoseTransport"], swiftSettings: strict),
-        .testTarget(name: "BoseKitTests", dependencies: ["BoseKit"], swiftSettings: strict),
+        .testTarget(name: "BoseTransportTests", dependencies: ["BMAP", "BoseTransport"], swiftSettings: strict),
+        .testTarget(name: "BoseKitTests", dependencies: ["BMAP", "BoseTransport", "BoseKit"], swiftSettings: strict),
         .testTarget(name: "BoseSystemTests", dependencies: ["BoseSystem"], swiftSettings: strict),
         .testTarget(name: "BoseBuddyTests", dependencies: ["BoseBuddyCore"], swiftSettings: strict),
     ]
