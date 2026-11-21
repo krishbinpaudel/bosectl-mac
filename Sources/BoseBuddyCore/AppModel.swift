@@ -102,7 +102,10 @@ public final class AppModel {
         await coordinator.session?.refresh()
     }
 
-    public func dismissMessage() { message = nil }
+    public func dismissMessage() {
+        message = nil
+        coordinator.clearLinkLoss()
+    }
 
     // MARK: - Settings
 
@@ -148,13 +151,17 @@ public final class AppModel {
     }
 
     public func powerOff() async {
+        var poweredOff = false
         await run(.power) { session in
             try await session.perform(Power.self) { feature, context, state throws(TransportError) in
                 try await feature.powerOff(context: context)
                 return state
             }
+            poweredOff = true
         }
-        await coordinator.detach()
+        // The headphones are going away; close our side now rather than waiting
+        // for the link to time out. On failure they're still on, so keep the link.
+        if poweredOff { await coordinator.detach() }
     }
 
     public func setShowBatteryInMenuBar(_ visible: Bool) {

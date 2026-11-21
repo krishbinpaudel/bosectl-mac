@@ -40,3 +40,12 @@ Mark each item ✅ / ❌ and note anything odd.
     turn off; BoseBuddy shows Not connected.
 14. **Diagnostics.** Gear → Copy Diagnostics. Paste: it lists product ID,
     firmware, capability source and the recent log.
+15. **Reconnect.** Gear → Reconnect. BoseBuddy closes and reopens the control
+    link and shows the headphones again within a few seconds.
+16. **Panel responsiveness.** Open the panel and immediately click a mode. It
+    switches within about a second. (If it lags ~3 s, the mode list isn't
+    sending a terminal reply; note it.)
+17. **Probe.** `make probe` with the headphones connected; commit the JSON
+    under `docs/devices/`. Check `discoveryRaw["0.2"]` against the listing
+    format in `CapabilityResolver.swift` before setting
+    `FunctionBlockListing.isVerified`.

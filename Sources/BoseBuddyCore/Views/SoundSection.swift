@@ -42,36 +42,74 @@ struct SoundSection: View {
     }
 }
 
-/// One EQ band. Keeps a local draft while dragging; every change is sent and
-/// the equalizer feature coalesces the burst.
+/// Slider state for one EQ band, kept apart from the view so it can be tested.
+///
+/// The thumb follows the user while dragging and the device otherwise. A
+/// value is sent whenever it differs from the last one sent (not from the
+/// snapshot, which lags behind a drag), so a drag that returns to its start
+/// still sends the final value.
+struct EQDraft: Equatable {
+    private(set) var value: Int
+    private(set) var isEditing = false
+    private var lastSent: Int
+
+    init(value: Int) {
+        self.value = value
+        lastSent = value
+    }
+
+    mutating func beginEditing() { isEditing = true }
+    mutating func endEditing() { isEditing = false }
+
+    /// The user moved the thumb. Returns the value to send, if any.
+    mutating func userMoved(to newValue: Int) -> Int? {
+        value = newValue
+        guard newValue != lastSent else { return nil }
+        lastSent = newValue
+        return newValue
+    }
+
+    /// The device reported a value. Ignored mid-drag so the thumb doesn't jump.
+    mutating func snapshotChanged(to deviceValue: Int) {
+        guard !isEditing else { return }
+        value = deviceValue
+        lastSent = deviceValue
+    }
+}
+
+/// One EQ band. Every distinct value is sent; the equalizer feature coalesces
+/// the burst so the device sees at most one write in flight plus the latest.
 struct EQRow: View {
     let band: Equalizer.Band
     let commit: (Int) -> Void
-    @State private var draft: Double
+    @State private var draft: EQDraft
 
     init(band: Equalizer.Band, commit: @escaping (Int) -> Void) {
         self.band = band
         self.commit = commit
-        _draft = State(initialValue: Double(band.value))
+        _draft = State(initialValue: EQDraft(value: band.value))
     }
 
     var body: some View {
         HStack(spacing: 10) {
             Text(band.name).font(.callout).frame(width: 52, alignment: .leading)
-            Slider(value: $draft,
+            Slider(value: Binding(get: { Double(draft.value) }, set: moved),
                    in: Double(band.range.lowerBound)...Double(band.range.upperBound),
-                   step: 1)
-                .controlSize(.small)
-                .accessibilityLabel(band.name)
-                .accessibilityValue("\(Int(draft))")
-            Text(Int(draft) > 0 ? "+\(Int(draft))" : "\(Int(draft))")
+                   step: 1) { editing in
+                if editing { draft.beginEditing() } else { draft.endEditing() }
+            }
+            .controlSize(.small)
+            .accessibilityLabel(band.name)
+            .accessibilityValue("\(draft.value)")
+            Text(draft.value > 0 ? "+\(draft.value)" : "\(draft.value)")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(width: 28, alignment: .trailing)
         }
-        .onChange(of: draft) { _, value in
-            if Int(value) != band.value { commit(Int(value)) }
-        }
-        .onChange(of: band.value) { _, value in draft = Double(value) }
+        .onChange(of: band.value) { _, value in draft.snapshotChanged(to: value) }
+    }
+
+    private func moved(_ value: Double) {
+        if let send = draft.userMoved(to: Int(value.rounded())) { commit(send) }
     }
 }

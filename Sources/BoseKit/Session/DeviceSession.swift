@@ -85,7 +85,7 @@ public actor DeviceSession {
         guard snapshot.phase == .ready else { return }
         let targets = ids ?? Set(features.values.filter { $0.refreshPolicy != .notified }.map(\.id))
         for id in targets.sorted(by: { (features[$0]?.loadPriority ?? 0) < (features[$1]?.loadPriority ?? 0) }) {
-            await load(id)
+            await load(id, refreshing: true)
         }
     }
 
@@ -127,12 +127,19 @@ public actor DeviceSession {
 
     private func publish() { sink.yield(snapshot) }
 
-    private func load(_ id: FeatureID) async {
+    /// Loads a feature's state; with `refreshing`, a feature that already has
+    /// state may do a cheaper partial re-read.
+    private func load(_ id: FeatureID, refreshing: Bool = false) async {
         guard let feature = features[id], let context, !reloading.contains(id) else { return }
         reloading.insert(id)
         defer { reloading.remove(id) }
         do {
-            let state = try await feature.load(context)
+            let state: AnyFeatureState
+            if refreshing, let current = snapshot.states[id] {
+                state = try await feature.refresh(current, context)
+            } else {
+                state = try await feature.load(context)
+            }
             guard !isClosed else { return }
             snapshot.states[id] = state
             publish()
@@ -216,6 +223,7 @@ struct AnyFeature: Sendable {
     let loadPriority: Int
     let notificationAddresses: Set<FunctionAddress>
     let load: @Sendable (FeatureContext) async throws(TransportError) -> AnyFeatureState
+    let refresh: @Sendable (AnyFeatureState, FeatureContext) async throws(TransportError) -> AnyFeatureState
     let reduce: @Sendable (AnyFeatureState, BMAPPacket) -> AnyFeatureState?
 
     init?(_ type: any Feature.Type, capabilities: CapabilitySet, profile: ProductProfile) {
@@ -230,6 +238,10 @@ struct AnyFeature: Sendable {
         loadPriority = feature.loadPriority
         notificationAddresses = feature.notificationAddresses
         load = { context throws(TransportError) in AnyFeatureState(try await feature.load(context)) }
+        refresh = { state, context throws(TransportError) in
+            guard let typed = state.value as? F.State else { return AnyFeatureState(try await feature.load(context)) }
+            return AnyFeatureState(try await feature.refresh(typed, context: context))
+        }
         reduce = { state, packet in
             guard let typed = state.value as? F.State else { return nil }
             return feature.reduce(typed, notification: packet).map(AnyFeatureState.init)

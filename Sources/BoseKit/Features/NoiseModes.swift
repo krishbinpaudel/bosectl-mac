@@ -72,6 +72,15 @@ public struct NoiseModes: Feature {
         return State(modes: modes, current: current)
     }
 
+    /// The mode list only changes when the user edits modes, which isn't
+    /// supported yet, and collecting it can take the full collect deadline;
+    /// a refresh re-reads just the active mode.
+    public func refresh(_ state: State, context: FeatureContext) async throws(TransportError) -> State {
+        var next = state
+        next.current = try await readCurrent(context)
+        return next
+    }
+
     public func reduce(_ state: State, notification packet: BMAPPacket) -> State? {
         guard packet.address == Self.currentAddress, let raw = packet.payload.first else { return nil }
         var next = state

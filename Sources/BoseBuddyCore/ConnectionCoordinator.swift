@@ -66,10 +66,19 @@ public final class ConnectionCoordinator {
         await attach(target, userInitiated: true)
     }
 
+    /// Closes the session deliberately. On return the coordinator is idle and
+    /// ready to attach again; the closed session's late events are ignored.
     public func detach() async {
         guard let session else { return }
+        sessionGeneration += 1
+        self.session = nil
+        snapshot = nil
+        state = .idle
         await session.close()
     }
+
+    /// The user acknowledged the link-loss notice.
+    public func clearLinkLoss() { lastLinkLoss = nil }
 
     // MARK: - Internals
 

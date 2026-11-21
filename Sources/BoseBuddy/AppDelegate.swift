@@ -36,14 +36,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        guard let coordinator = model?.coordinator else { return }
-        // Close the control channel cleanly; audio connections are unaffected.
-        let done = DispatchSemaphore(value: 0)
-        Task.detached { await coordinator.detach(); done.signal() }
-        _ = done.wait(timeout: .now() + 1)
-    }
-
     // MARK: - Onboarding
 
     private func showOnboarding() {

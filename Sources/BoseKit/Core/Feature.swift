@@ -38,12 +38,18 @@ public protocol Feature: Sendable {
     var notificationAddresses: Set<FunctionAddress> { get }
 
     func load(_ context: FeatureContext) async throws(TransportError) -> State
+    /// Re-reads state that may have changed. Defaults to `load`; features
+    /// whose full load is expensive and mostly static override it.
+    func refresh(_ state: State, context: FeatureContext) async throws(TransportError) -> State
     /// The new state after a notification, or nil to request a reload.
     func reduce(_ state: State, notification: BMAPPacket) -> State?
 }
 
 public extension Feature {
     var notificationAddresses: Set<FunctionAddress> { [] }
+    func refresh(_ state: State, context: FeatureContext) async throws(TransportError) -> State {
+        try await load(context)
+    }
     func reduce(_ state: State, notification: BMAPPacket) -> State? { nil }
 }
 

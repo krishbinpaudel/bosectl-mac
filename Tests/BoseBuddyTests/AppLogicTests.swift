@@ -175,6 +175,50 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(model.pending.isEmpty)
     }
 
+    @Test func reconnectOpensANewSession() async {
+        let env = FakeEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.reconnect()
+        #expect(await eventually { env.openCount == 2 })
+        #expect(await ready(coordinator))
+        #expect(coordinator.lastLinkLoss == nil)
+    }
+
+    @Test func failedPowerOffKeepsTheLink() async {
+        // Unknown product: Power has no readable address, so the sweep can't
+        // find it and the command fails with featureUnavailable.
+        let env = FakeEnvironment(identity: nil)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.powerOff()
+        #expect(model.message == .featureUnavailable)
+        #expect(coordinator.state == .attached(FakeEnvironment.headphonesAddress))
+    }
+
+    @Test func deliberateDetachIsNotALinkLoss() async {
+        let env = FakeEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.powerOff()
+        #expect(coordinator.state == .idle)
+        #expect(coordinator.lastLinkLoss == nil)
+    }
+
+    @Test func dismissClearsLinkLossBanner() async {
+        let env = FakeEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await env.lastDevice?.closeRemotely("out of range")
+        #expect(await eventually { coordinator.lastLinkLoss == "out of range" })
+        model.dismissMessage()
+        #expect(coordinator.lastLinkLoss == nil)
+    }
+
     @Test func diagnosticsIncludeIdentityAndCapabilities() async {
         let env = FakeEnvironment()
         let (model, coordinator) = makeApp(env)
@@ -205,5 +249,39 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(UserMessage.from(TransportError.openFailed(.notConnected), peerName: nil) == .headphonesNotConnected)
         #expect(UserMessage.from(TransportError.openFailed(.noControlChannel), peerName: nil) == .channelOpenFailed)
         #expect(UserMessage.from(SessionError.featureUnavailable(Power.id), peerName: nil) == .featureUnavailable)
+    }
+}
+
+@Suite struct EQDraftTests {
+    @Test func dragBackToStartStillCommitsFinalValue() {
+        var draft = EQDraft(value: 0)
+        draft.beginEditing()
+        #expect(draft.userMoved(to: 1) == 1)
+        #expect(draft.userMoved(to: 0) == 0)
+    }
+
+    @Test func repeatedValueIsNotResent() {
+        var draft = EQDraft(value: 0)
+        draft.beginEditing()
+        #expect(draft.userMoved(to: 2) == 2)
+        #expect(draft.userMoved(to: 2) == nil)
+    }
+
+    @Test func snapshotDoesNotMoveThumbWhileDragging() {
+        var draft = EQDraft(value: 0)
+        draft.beginEditing()
+        _ = draft.userMoved(to: 3)
+        draft.snapshotChanged(to: 1)
+        #expect(draft.value == 3)
+        draft.endEditing()
+        draft.snapshotChanged(to: 3)
+        #expect(draft.value == 3)
+    }
+
+    @Test func snapshotUpdatesThumbWhenIdle() {
+        var draft = EQDraft(value: 0)
+        draft.snapshotChanged(to: -4)
+        #expect(draft.value == -4)
+        #expect(draft.userMoved(to: -4) == nil)
     }
 }

@@ -26,9 +26,10 @@ final class FakeEnvironment: HeadphoneEnvironment {
     static let headphonesAddress = BluetoothAddress(string: "AC:BF:71:00:00:01")!
 
     init(connected: Bool = true, audio: Bool = false, paired: Bool = true,
+         identity: ProductIdentity? = PreviewFixtures.qcIdentity,
          model: PreviewFixtures.QCModel = PreviewFixtures.QCModel()) {
         let headphones = PairedHeadphones(address: Self.headphonesAddress, name: "Bose QC Headphones",
-                                          connected: connected, identity: PreviewFixtures.qcIdentity)
+                                          connected: connected, identity: identity)
         state = Mutex(State(paired: paired ? [headphones] : [], audio: audio))
         self.model = model
         (connectionEvents, connectionSink) = AsyncStream.makeStream()

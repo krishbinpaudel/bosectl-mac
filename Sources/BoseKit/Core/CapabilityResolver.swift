@@ -13,6 +13,11 @@ public enum FunctionBlockListing {
     public static let functionsInBlock: UInt8 = 1
     /// Firmware update. Never queried, never written.
     public static let excludedBlock: UInt8 = 3
+    /// Whether `decode` has been confirmed against a real device's dump.
+    /// Until then the app does not use the listing at all: known products use
+    /// their seed and unknown products the read-only sweep. `bose-probe`
+    /// still records the raw listing so it can be verified.
+    public static let isVerified = false
 
     public static func decode(_ payload: [UInt8]) throws(DecodeError) -> Set<UInt8> {
         var members: Set<UInt8> = []
@@ -38,8 +43,9 @@ public enum CapabilityResolver {
     ///
     /// Only `get` is sent, so resolution never changes device state.
     public static func resolve(correlator: RequestCorrelator, profile: ProductProfile,
-                               knownProduct: Bool, sweepAddresses: Set<FunctionAddress>) async -> CapabilitySet {
-        let discovered = await discover(correlator)
+                               knownProduct: Bool, sweepAddresses: Set<FunctionAddress>,
+                               trustListing: Bool = FunctionBlockListing.isVerified) async -> CapabilitySet {
+        let discovered = trustListing ? await discover(correlator) : nil
 
         if knownProduct {
             guard let discovered else {

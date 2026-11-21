@@ -191,6 +191,19 @@ actor SnapshotRecorder {
         #expect(await device.writes.filter { $0.address == .init(4, 4) }.count == 1)
     }
 
+    @Test func refreshKeepsModeListAndRereadsCurrentMode() async throws {
+        let model = PreviewFixtures.QCModel()
+        let device = PreviewFixtures.qcHeadphones(model: model)
+        let (session, recorder) = await startSession(device)
+        let lists = await device.writes.filter { $0.address == .init(31, 1) }.count
+        model.update { $0.currentMode = 1 }
+        await session.refresh()
+        await recorder.waitUntil { $0[NoiseModes.self]?.current == 1 }
+        #expect(await recorder.latest?[NoiseModes.self]?.current == 1)
+        #expect(await recorder.latest?[NoiseModes.self]?.modes.count == 2)
+        #expect(await device.writes.filter { $0.address == .init(31, 1) }.count == lists)
+    }
+
     @Test func refreshPolicyRules() {
         #expect(RefreshScheduler.shouldRun(Battery.id, watching: false, menuBarBattery: true))
         #expect(!RefreshScheduler.shouldRun(PairedDevices.id, watching: false, menuBarBattery: true))

@@ -4,12 +4,12 @@ import Testing
 @testable import BoseKit
 
 private func resolve(_ device: ScriptedDevice, profile: ProductProfile,
-                     sweep: Set<FunctionAddress> = []) async -> CapabilitySet {
+                     sweep: Set<FunctionAddress> = [], trustListing: Bool = true) async -> CapabilitySet {
     let correlator = RequestCorrelator(channel: device)
     await correlator.start()
     return await CapabilityResolver.resolve(correlator: correlator, profile: profile,
                                             knownProduct: profile.identity != nil,
-                                            sweepAddresses: sweep)
+                                            sweepAddresses: sweep, trustListing: trustListing)
 }
 
 @Suite struct CapabilityResolverTests {
@@ -45,6 +45,28 @@ private func resolve(_ device: ScriptedDevice, profile: ProductProfile,
         #expect(!(await device.writes.contains { $0.address.fblock == 3 }))
         #expect(!caps.addresses.contains { $0.fblock == 3 })
         #expect(caps.supports(.init(2, 2)))
+    }
+
+    @Test func unverifiedListingIsNotQueriedByDefault() async {
+        #expect(FunctionBlockListing.isVerified == false)
+        let device = ScriptedDevice()
+        await device.reply(to: .init(0, 2)) { _ in [.status(.init(0, 2), [0, 0, 0b0010_0000])] }
+        let correlator = RequestCorrelator(channel: device)
+        await correlator.start()
+        let caps = await CapabilityResolver.resolve(correlator: correlator, profile: qc, knownProduct: true,
+                                                    sweepAddresses: [])
+        #expect(caps.addresses == qc.seedCapabilities)
+        #expect(caps.source == .seed)
+        #expect(await device.writes.isEmpty)
+    }
+
+    @Test func unknownProductSweepsWhenListingUnverified() async {
+        let device = ScriptedDevice()
+        await device.reply(to: .init(0, 2)) { _ in [.status(.init(0, 2), [0b0000_0100])] }
+        await device.reply(to: .init(2, 2)) { _ in [.status(.init(2, 2), [50])] }
+        let caps = await resolve(device, profile: ProductProfiles.generic, sweep: [.init(2, 2)], trustListing: false)
+        #expect(caps.source == .sweep)
+        #expect(caps.addresses == [.init(2, 2)])
     }
 
     @Test func unknownProductSweeps() async {
