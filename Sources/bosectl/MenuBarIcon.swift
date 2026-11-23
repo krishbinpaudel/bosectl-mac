@@ -3,11 +3,11 @@ import BosectlCore
 
 /// Draws the menu bar item from a `MenuBarStatus`:
 ///
-///     🎧 QC2
-///     ▬▬▬▬▬▭▭
+///     QC2
+///     ▬▬▭
 ///
-/// The headphones icon with the model beside it, and a thin battery bar
-/// underneath. Everything is drawn in the label colour, so while the battery
+/// The model's short name, or the headphones icon when there isn't one, with
+/// a thin battery bar underneath. Everything is drawn in the label colour, so while the battery
 /// is fine the image is a template and macOS tints it for light and dark menu
 /// bars. Only a low or charging battery adds colour, to the bar alone.
 enum MenuBarIcon {
@@ -17,18 +17,20 @@ enum MenuBarIcon {
 
     static func image(for status: MenuBarStatus, height: CGFloat) -> NSImage {
         let compact = status.batteryLevel != nil
-        let glyph = symbol(status.symbolName, pointSize: compact ? 11 : 14)
+        let glyph = status.showsSymbol ? symbol(status.symbolName, pointSize: compact ? 11 : 14) : nil
         let text = status.model.map { NSAttributedString(string: $0, attributes: [
-            .font: NSFont.systemFont(ofSize: compact ? 9.5 : 12, weight: .semibold),
+            .font: NSFont.systemFont(ofSize: compact ? 11 : 13, weight: .semibold),
+            .kern: 0.3,
             .foregroundColor: NSColor.labelColor,
         ]) }
 
         let glyphSize = glyph?.size ?? .zero
         let textSize = text?.size() ?? .zero
-        let rowWidth = ceil(glyphSize.width + (text == nil ? 0 : spacing + textSize.width))
+        let gap = glyph != nil && text != nil ? spacing : 0
+        let rowWidth = ceil(glyphSize.width + gap + textSize.width)
         let rowHeight = ceil(max(glyphSize.height, textSize.height))
         let contentHeight = rowHeight + (compact ? barGap + barHeight : 0)
-        let size = NSSize(width: max(rowWidth, 16), height: height)
+        let size = NSSize(width: max(rowWidth, 18), height: height)
 
         let image = NSImage(size: size, flipped: false) { bounds in
             // Bottom-up: the bar, then the row above it, centred as a block.
@@ -38,7 +40,7 @@ enum MenuBarIcon {
 
             glyph?.draw(in: NSRect(x: rowX, y: rowY + (rowHeight - glyphSize.height) / 2,
                                    width: glyphSize.width, height: glyphSize.height))
-            text?.draw(at: NSPoint(x: rowX + glyphSize.width + spacing,
+            text?.draw(at: NSPoint(x: rowX + glyphSize.width + gap,
                                    y: rowY + (rowHeight - textSize.height) / 2))
 
             if let level = status.batteryLevel {

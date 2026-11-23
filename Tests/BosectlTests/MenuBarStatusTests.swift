@@ -16,6 +16,12 @@ import Testing
         #expect(status.accessibilityLabel == "bosectl, QC2 connected, battery 62 percent")
     }
 
+    @Test func modelReplacesTheIconWhenKnown() {
+        #expect(MenuBarStatus(attached: true, identity: qc2, battery: nil, showBattery: true).showsSymbol == false)
+        #expect(MenuBarStatus(attached: true, identity: nil, battery: nil, showBattery: true).showsSymbol)
+        #expect(MenuBarStatus(attached: false, identity: qc2, battery: nil, showBattery: true).showsSymbol)
+    }
+
     @Test func unknownProductShowsNoModel() {
         let other = ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x1234)
         #expect(MenuBarStatus(attached: true, identity: other, battery: nil, showBattery: true).model == nil)

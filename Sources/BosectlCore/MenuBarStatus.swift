@@ -3,8 +3,11 @@ import BoseKit
 /// What the menu bar item shows, derived from state. The AppKit drawing in
 /// the app target just renders this:
 ///
-///     🎧 QC2        headphones icon, model beside it
-///     ▬▬▬▬▬▭▭       battery bar below, coloured only when low or charging
+///     QC2           the model's short name
+///     ▬▬▭           battery bar below, coloured only when low or charging
+///
+/// When the model isn't known (or nothing is connected) the headphones icon
+/// stands in for the name.
 public struct MenuBarStatus: Equatable, Sendable {
     public enum BatteryTint: Equatable, Sendable {
         /// Drawn like the rest of the menu bar (macOS tints it).
@@ -17,6 +20,8 @@ public struct MenuBarStatus: Equatable, Sendable {
     public let symbolName = "headphones"
     /// The product's short name ("QC2"); nil when unknown or not connected.
     public let model: String?
+    /// Draw the headphones icon: only when there's no model name to show.
+    public var showsSymbol: Bool { model == nil }
     /// 0...1; nil when hidden by preference, unknown, or not connected.
     public let batteryLevel: Double?
     public let batteryTint: BatteryTint

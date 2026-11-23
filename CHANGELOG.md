@@ -9,8 +9,8 @@ audio connection, switching drops the non-Mac device by default, and
 BoseBuddy's settings are imported on first launch.
 
 - **Renamed to bosectl**, with a new, original app icon. Not affiliated with Bose.
-- **Menu bar**: headphones icon, the model's short name beside it, and a
-  battery bar beneath, coloured only when low (red) or charging (green).
+- **Menu bar**: the model's short name (headphones icon for unknown
+  models) with a battery bar beneath, coloured only when low (red) or charging (green).
 - **Rename headphones** from the gear menu or by double-clicking the name.
 - **Several Bose headphones**: choose which one to control from the header.
 - **Broader product support**: features come from the headphones' own block

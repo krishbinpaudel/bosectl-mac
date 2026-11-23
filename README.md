@@ -38,8 +38,9 @@ bosectl runs.
 
 **For you**
 
-- **Menu bar at a glance.** The headphones icon with the model's short name
-  beside it (`QC2`) and a battery bar underneath. The bar is coloured only
+- **Menu bar at a glance.** The model's short name (`QC2`) with a battery
+  bar underneath. The headphones icon appears only for models bosectl
+  doesn't know by name. The bar is coloured only
   when it matters: red when low, green while charging.
 - **More controls.** Noise cancelling on/off and strength (0–10), Immersive
   Audio (Off / Still / Motion), the Shortcut button action, and classic
@@ -62,7 +63,7 @@ bosectl runs.
   shows those. See [Supported headphones](#supported-headphones).
 - **Rebuilt as layered Swift modules**: protocol, transport, device features,
   macOS integration and UI. Dependencies only point downward, and each
-  module has its own tests (270 unit tests, no hardware needed).
+  module has its own tests (271 unit tests, no hardware needed).
 - **Event-driven Bluetooth.** A dedicated thread sleeps until Bluetooth has
   data. No busy-wait loop, no polling watchdog, no fixed sleeps. Every
   command is confirmed by the headphones' reply.

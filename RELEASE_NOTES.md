@@ -6,8 +6,8 @@ stability and more headphones. **macOS 26 on Apple silicon.**
 
 ## Highlights
 
-- **Menu bar at a glance**: the headphones icon, the model (`QC2`) beside it,
-  and a battery bar beneath that's coloured only when low or charging.
+- **Menu bar at a glance**: the model's short name (`QC2`) with a battery
+  bar beneath that's coloured only when low or charging.
 - **More controls**: noise-cancelling strength, Immersive Audio, the Shortcut
   button, QC35-style Off / Low / High noise cancelling.
 - **Rename headphones**, and switch between several Bose headphones.
@@ -15,7 +15,7 @@ stability and more headphones. **macOS 26 on Apple silicon.**
 - **A Control Center-style Liquid Glass panel** that doesn't steal focus.
 - **More headphones**: features are discovered from the headphones
   themselves. See [Supported headphones](https://github.com/krishbinpaudel/bosectl-mac#supported-headphones).
-- **Rebuilt internals**: event-driven Bluetooth, no polling, 270 unit tests.
+- **Rebuilt internals**: event-driven Bluetooth, no polling, 271 unit tests.
 
 Moving from BoseBuddy: quit it first. Your settings come across automatically.
 
