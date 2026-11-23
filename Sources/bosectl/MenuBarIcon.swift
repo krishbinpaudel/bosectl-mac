@@ -11,7 +11,7 @@ import BosectlCore
 /// is fine the image is a template and macOS tints it for light and dark menu
 /// bars. Only a low or charging battery adds colour, to the bar alone.
 enum MenuBarIcon {
-    private static let barHeight: CGFloat = 3.5
+    private static let barHeight: CGFloat = 3
     private static let barGap: CGFloat = 2
     private static let spacing: CGFloat = 3
 
@@ -19,7 +19,7 @@ enum MenuBarIcon {
         let compact = status.batteryLevel != nil
         let glyph = status.showsSymbol ? symbol(status.symbolName, pointSize: compact ? 11 : 14) : nil
         let text = status.model.map { NSAttributedString(string: $0, attributes: [
-            .font: NSFont.systemFont(ofSize: compact ? 11 : 13, weight: .semibold),
+            .font: NSFont.systemFont(ofSize: compact ? 9 : 11, weight: .semibold),
             .kern: 0.3,
             .foregroundColor: NSColor.labelColor,
         ]) }
