@@ -367,6 +367,79 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(await eventually { model.snapshot?[ClassicNoiseCancelling.self]?.level == .high })
     }
 
+    /// Writes (anything but a read) the app has sent to `addresses`.
+    private func changes(_ env: FakeEnvironment, to addresses: Set<FunctionAddress>) async -> Int {
+        guard let device = env.lastDevice else { return 0 }
+        return await device.writes.filter { addresses.contains($0.address) && $0.op != .get }.count
+    }
+
+    @Test func reselectingTheCurrentModeSendsNothing() async throws {
+        let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let current = try #require(model.snapshot?[NoiseModes.self]?.current)
+        let before = await changes(env, to: [FunctionAddress(31, 3)])
+        await model.selectMode(current)
+        #expect(model.message == nil)
+        let afterSame = await changes(env, to: [FunctionAddress(31, 3)])
+        #expect(afterSame == before)
+
+        await model.selectMode(current == 0 ? 1 : 0)
+        let afterOther = await changes(env, to: [FunctionAddress(31, 3)])
+        #expect(afterOther == before + 1)
+    }
+
+    @Test func adjustedModeCanBeReapplied() async {
+        let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.selectMode(0)
+        await model.setImmersiveAudio(.motion)
+        // The headphones report no saved mode once its settings change.
+        #expect(await eventually { model.snapshot?[NoiseModes.self]?.current == nil })
+        let before = await changes(env, to: [FunctionAddress(31, 3)])
+        await model.selectMode(0)
+        let after = await changes(env, to: [FunctionAddress(31, 3)])
+        #expect(after == before + 1)
+    }
+
+    @Test func unchangedSettingsSendNothing() async throws {
+        let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let snapshot = try #require(model.snapshot)
+        let controls: Set<FunctionAddress> = [.init(1, 7), .init(1, 9), .init(1, 10), .init(1, 11), .init(31, 10)]
+        let before = await changes(env, to: controls)
+
+        let cancelling = try #require(snapshot[NoiseCancelling.self])
+        await model.setNoiseCancellingEnabled(cancelling.enabled)
+        await model.setNoiseCancellingStrength(cancelling.strength)
+        await model.setImmersiveAudio(try #require(snapshot[ImmersiveAudio.self]).setting)
+        await model.setMultipoint(try #require(snapshot[Multipoint.self]).enabled)
+        await model.setShortcutAction(try #require(snapshot[ShortcutButton.self]).action)
+        if let sidetone = snapshot[Sidetone.self] { await model.setSidetone(sidetone.level) }
+        if let band = snapshot[Equalizer.self]?.bands.first { await model.setEQ(band: band.id, value: band.value) }
+
+        #expect(model.message == nil)
+        let after = await changes(env, to: controls)
+        #expect(after == before)
+    }
+
+    @Test func unchangedClassicLevelSendsNothing() async throws {
+        let env = classicEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let level = try #require(model.snapshot?[ClassicNoiseCancelling.self]?.level)
+        let before = await changes(env, to: [.init(1, 6)])
+        await model.setClassicNoiseCancelling(level)
+        let after = await changes(env, to: [.init(1, 6)])
+        #expect(after == before)
+    }
+
     @Test func immersiveChangeRereadsCurrentMode() async {
         let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
         let (model, coordinator) = makeApp(env)
@@ -385,6 +458,8 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(await ready(coordinator))
         await model.setNoiseCancellingStrength(4)
         #expect(await eventually { model.snapshot?[NoiseCancelling.self]?.strength == 4 })
+        // The headphones report no saved mode once its settings change.
+        #expect(await eventually { model.snapshot?[NoiseModes.self]?.current == nil })
         await model.selectMode(0)   // Quiet preset: strongest
         #expect(await eventually { model.snapshot?[NoiseCancelling.self]?.strength == 10 })
     }

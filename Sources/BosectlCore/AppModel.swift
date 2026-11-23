@@ -123,6 +123,9 @@ public final class AppModel {
     // MARK: - Settings
 
     public func selectMode(_ index: Int) async {
+        // The headphones report no current mode once its settings are changed,
+        // so a match here means the mode is applied exactly as saved.
+        if isAlready(NoiseModes.self, { $0.current == index }) { return }
         await run(.mode) { session in
             try await session.perform(NoiseModes.self) { feature, context, state throws(TransportError) in
                 try await feature.select(index, in: state, context: context)
@@ -133,6 +136,7 @@ public final class AppModel {
     }
 
     public func setNoiseCancellingStrength(_ strength: Int) async {
+        if isAlready(NoiseCancelling.self, { $0.strength == strength }) { return }
         await run(.cancelling) { session in
             try await session.perform(NoiseCancelling.self) { feature, context, _ throws(TransportError) in
                 try await feature.set(strength: strength, context: context)
@@ -142,6 +146,7 @@ public final class AppModel {
     }
 
     public func setNoiseCancellingEnabled(_ enabled: Bool) async {
+        if isAlready(NoiseCancelling.self, { $0.enabled == enabled }) { return }
         await run(.cancelling) { session in
             try await session.perform(NoiseCancelling.self) { feature, context, _ throws(TransportError) in
                 try await feature.set(enabled: enabled, context: context)
@@ -151,6 +156,7 @@ public final class AppModel {
     }
 
     public func setClassicNoiseCancelling(_ level: ClassicNoiseCancelling.Level) async {
+        if isAlready(ClassicNoiseCancelling.self, { $0.level == level }) { return }
         await run(.classicCancelling) { session in
             try await session.perform(ClassicNoiseCancelling.self) { feature, context, _ throws(TransportError) in
                 try await feature.set(level, context: context)
@@ -159,6 +165,7 @@ public final class AppModel {
     }
 
     public func setShortcutAction(_ action: ShortcutButton.Action) async {
+        if isAlready(ShortcutButton.self, { $0.action == action }) { return }
         await run(.shortcut) { session in
             try await session.perform(ShortcutButton.self) { feature, context, _ throws(TransportError) in
                 try await feature.set(action, context: context)
@@ -167,6 +174,7 @@ public final class AppModel {
     }
 
     public func setImmersiveAudio(_ setting: ImmersiveAudio.Setting) async {
+        if isAlready(ImmersiveAudio.self, { $0.setting == setting }) { return }
         await run(.immersive) { session in
             try await session.perform(ImmersiveAudio.self) { feature, context, _ throws(TransportError) in
                 try await feature.set(setting, context: context)
@@ -177,6 +185,7 @@ public final class AppModel {
     }
 
     public func setEQ(band: Int, value: Int) async {
+        if isAlready(Equalizer.self, { $0.bands.first { $0.id == band }?.value == value }) { return }
         await run(.eq(band: band)) { session in
             try await session.perform(Equalizer.self) { feature, context, state throws(TransportError) in
                 try await feature.set(band: band, to: value, in: state, context: context)
@@ -185,6 +194,7 @@ public final class AppModel {
     }
 
     public func setSidetone(_ level: Int) async {
+        if isAlready(Sidetone.self, { $0.level == level }) { return }
         await run(.sidetone) { session in
             try await session.perform(Sidetone.self) { feature, context, _ throws(TransportError) in
                 try await feature.set(level, context: context)
@@ -206,6 +216,7 @@ public final class AppModel {
     }
 
     public func setMultipoint(_ enabled: Bool) async {
+        if isAlready(Multipoint.self, { $0.enabled == enabled }) { return }
         await run(.multipoint) { session in
             try await session.perform(Multipoint.self) { feature, context, _ throws(TransportError) in
                 try await feature.set(enabled, context: context)
@@ -325,6 +336,12 @@ public final class AppModel {
     }
 
     /// Runs a session command with progress tracking and error reporting.
+    /// Whether the headphones already report the value a setter would send.
+    /// Setters return early then: nothing to change, nothing on the wire.
+    private func isAlready<F: Feature>(_ feature: F.Type, _ matches: (F.State) -> Bool) -> Bool {
+        snapshot?[feature].map(matches) ?? false
+    }
+
     private func run(_ action: PendingAction, peerName: String? = nil,
                      _ body: (DeviceSession) async throws -> Void) async {
         guard let session = coordinator.session else {
