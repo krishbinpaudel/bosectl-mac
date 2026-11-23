@@ -1,6 +1,6 @@
 # Installing bosectl (unsigned build)
 
-**Requires macOS 26 or later.** bosectl 1.1.x supports macOS 14–15.
+**Requires macOS 26 or later.** BoseBuddy 1.1.x, the app bosectl is forked from, supports macOS 14–15.
 
 bosectl is **ad-hoc signed, not notarized**. There is no Apple Developer ID
 behind this build, so macOS Gatekeeper will block the first launch. That is
@@ -11,7 +11,7 @@ later launches are normal.
 
 ## 1. Put bosectl in Applications
 
-1. Download **`bosectl-1.1.4.dmg`** from the Releases page.
+1. Download **`bosectl-mac-2.0.0.dmg`** from the [Releases](https://github.com/krishbinpaudel/bosectl-mac/releases/latest) page.
 2. Open the DMG.
 3. Drag **bosectl** into the **Applications** folder.
 4. Eject the DMG.
@@ -82,7 +82,7 @@ control them. The other slot can be your phone or tablet.
 
 ## 5. Finish
 
-Click the **Bose logo** in the menu bar. The header shows:
+Click the **headphones icon** in the menu bar. The header shows:
 
 ```
 Connected to: Mac + iPhone

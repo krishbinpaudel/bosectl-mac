@@ -13,7 +13,7 @@ mkdir -p "$RELEASE"
 APP="$ROOT/dist/bosectl.app"
 
 echo "Creating zip..."
-ditto -c -k --keepParent "$APP" "$RELEASE/bosectl-$VERSION.zip"
+ditto -c -k --keepParent "$APP" "$RELEASE/bosectl-mac-$VERSION.zip"
 
 echo "Creating dmg..."
 DMG_DIR="$ROOT/dist/dmg"
@@ -38,22 +38,22 @@ Then allow Bluetooth and follow the setup guide.
 Full steps: INSTALL.md in the repository.
 TXT
 hdiutil create -volname "bosectl $VERSION" -srcfolder "$DMG_DIR" \
-  -ov -format UDZO "$RELEASE/bosectl-$VERSION.dmg" >/dev/null
+  -ov -format UDZO "$RELEASE/bosectl-mac-$VERSION.dmg" >/dev/null
 rm -rf "$DMG_DIR"
 
 echo "Creating source archive..."
 STAGE=$(mktemp -d)
-mkdir -p "$STAGE/bosectl"
+mkdir -p "$STAGE/bosectl-mac"
 rsync -a \
   --exclude 'dist/' \
   --exclude '.build/' \
   --exclude '.superpowers/' \
-  --exclude '.git/' \
+  --exclude '.git/' --exclude 'rejig/' \
   --exclude '.DS_Store' \
   --exclude '*.zip' \
   --exclude '*.dmg' \
-  "$ROOT/" "$STAGE/bosectl/"
-(cd "$STAGE" && zip -qr "$RELEASE/bosectl-$VERSION-source.zip" bosectl)
+  "$ROOT/" "$STAGE/bosectl-mac/"
+(cd "$STAGE" && zip -qr "$RELEASE/bosectl-mac-$VERSION-source.zip" bosectl-mac)
 rm -rf "$STAGE"
 
 echo "Checksums..."

@@ -1,360 +1,205 @@
 <p align="center">
-  <a href="https://bosebuddy.com/"><strong>🌐 bosebuddy.com</strong></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="https://buymeacoffee.com/buddiapps"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="40" width="145"></a>
+  <img src="docs/icon.png" width="128" alt="bosectl icon">
 </p>
 
-# BoseBuddy
-
-**Control Bose QuietComfort headphones from the macOS menu bar — no phone app,
-no Bose account, no cloud.**
-
-[Releases](https://github.com/anmolsdua/BoseBuddy/releases)
-
-BoseBuddy talks to the headphones through the Mac’s **Bluetooth** connection. Once the headphones are paired with macOS, BoseBuddy can manage the
-other multipoint device, switch sources, change modes, adjust EQ, and read the
-battery.
+<h1 align="center">bosectl</h1>
 
 <p align="center">
-  <img src="docs/popover.png" width="360" alt="BoseBuddy menu bar panel">
+  <strong>Control your Bose headphones from the macOS menu bar.</strong><br>
+  No phone app, no account, no cloud.
 </p>
 
-## Why
+<p align="center">
+  <a href="https://github.com/krishbinpaudel/bosectl-mac/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://krishbinpaudel.github.io/bosectl-mac/">Website</a> ·
+  <a href="#supported-headphones">Supported headphones</a> ·
+  <a href="#credits">Credits</a>
+</p>
 
-The Bose app is the only official place to manage the headphones’ paired
-devices. BoseBuddy gives you that on macOS, plus a few things the phone app does
-not:
+<p align="center">
+  <img src="docs/popover.png" width="340" alt="bosectl menu bar panel">
+</p>
 
-- Manage the **other** connected device from the Mac.
-- Choose which device to drop when both audio slots are full.
-- No account, no cloud, no analytics.
+bosectl is a fork of [**BoseBuddy**](https://github.com/anmolsdua/BoseBuddy),
+rebuilt for stability and for more headphones. It talks to the headphones over
+the Mac's existing Bluetooth connection and puts noise control, connected
+devices, battery, EQ and more in the menu bar.
 
-**The Mac must be connected to the headphones for BoseBuddy to control them.**
-BoseBuddy uses the Mac’s existing Bluetooth pairing. There is no separate
-pairing step; macOS remembers the headphones and reconnects them after a
-restart.
+> **Independent project.** bosectl is not made, endorsed, sponsored or
+> supported by Bose Corporation, and has no connection to it. No Bose
+> software, firmware or artwork is included. See [Disclaimer](#disclaimer).
 
-## Compatibility
+## What's new compared with BoseBuddy
 
-Tested on **Bose QC Headphones** (`prince`, product ID `0x4075`, firmware 1.0.6).
+bosectl 2.0 started from BoseBuddy 1.1.4. Everything you rely on still
+works: opening the app never starts an audio connection, and switching drops
+the non-Mac device by default. BoseBuddy settings carry over the first time
+bosectl runs.
 
-BoseBuddy speaks BMAP over Bluetooth RFCOMM and probes channels 8, 2, and 9.
-The QC Ultra, QC45, and NC700 use the same protocol family, so the core
-features — battery, multipoint, paired-device management, connect/disconnect,
-modes, and EQ — are expected to work. Model-specific extras such as Immersive
-Audio, wind block, or a different mode/EQ layout are not exposed and may differ.
+**For you**
 
-Only one Bose headphone is managed at a time. If several are paired, the app
-uses the first connected one.
+- **Menu bar at a glance.** The headphones icon with the model's short name
+  beside it (`QC2`) and a battery bar underneath. The bar is coloured only
+  when it matters: red when low, green while charging.
+- **More controls.** Noise cancelling on/off and strength (0–10), Immersive
+  Audio (Off / Still / Motion), the Shortcut button action, and classic
+  noise cancelling (Off / Low / High) on QC35-generation headphones.
+- **Rename your headphones** from the gear menu or by double-clicking the name.
+- **Several Bose headphones?** Switch between them from the header.
+- **Spotlight, Siri and Shortcuts.** Type "ANC off", "aware", "spatial",
+  "battery" or "multipoint" in Spotlight, or say "bosectl ANC off". Actions
+  use your headphones' own mode names and paired devices.
+- **A Control Center-style panel** on Liquid Glass. It opens without taking
+  focus from the app you're in, and the first click always works.
+- **Live updates.** Changes made on the headphones show up while the panel is open.
+- **Tidier device list.** Disconnected devices are hidden behind
+  "Show N Disconnected", and Multipoint is a switch next to the Devices heading.
 
-If a model does not connect, open an issue with
-`~/Library/Logs/BoseBuddy.log`.
+**Under the hood**
 
-## Features
+- **Works with more headphones.** Instead of hard-coding one model, bosectl
+  asks the headphones which features they have (BMAP block listing) and only
+  shows those. See [Supported headphones](#supported-headphones).
+- **Rebuilt as layered Swift modules**: protocol, transport, device features,
+  macOS integration and UI. Dependencies only point downward, and each
+  module has its own tests (270 unit tests, no hardware needed).
+- **Event-driven Bluetooth.** A dedicated thread sleeps until Bluetooth has
+  data. No busy-wait loop, no polling watchdog, no fixed sleeps. Every
+  command is confirmed by the headphones' reply.
+- **Light on the battery.** With the panel closed, the only thing bosectl
+  reads is the battery, every five minutes.
+- **Crash fixes** for macOS 26 delivering Bluetooth callbacks on background queues.
+- **`bose-probe`**: a read-only CLI that records everything a pair of
+  headphones answers, so new models can be added from evidence.
 
-- **Spotlight, Siri and Shortcuts**: “Set Bose ANC off”, “Set Bose to Aware”,
-  “Set Bose immersive audio motion”, “Connect iPhone to Bose”, “Bose battery”.
-- Noise control: modes, **noise cancelling on/off and strength (0–10)**, and
-  **Immersive Audio** (Off / Still / Motion) where supported.
-- **Shortcut button** action (Immersive Audio / Voice Assistant / Spotify Tap / Off).
-- Changes made on the headphones show up while the panel is open.
-- Paired-device list: click a device to connect or disconnect it; playing marker.
-- **Connect / Disconnect / Switch** any device, including *This Mac*.
-- **Automatic switching**: when both audio slots are in use, the non-Mac device
-  is disconnected so the Mac keeps its connection. Turn on **Ask which device
-  to disconnect** in the gear menu to choose instead.
-- Mac audio on demand: **Connect audio** on the *This Mac* row.
-- Battery and charging state, in the menu bar and the panel.
-- 3-band EQ and sidetone where supported.
-- Light on the headphones: nothing is read while the panel is closed except
-  the battery, every five minutes, when the menu bar shows it.
-- Multipoint on/off and pairing mode.
-- Menu bar battery, launch at login, local diagnostics.
-- Apple silicon, macOS 26+ (Liquid Glass).
-- **No separate pairing step** — the app uses the Mac’s normal Bluetooth pairing.
+The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+## Supported headphones
+
+| Headphones | Status | What works |
+|---|---|---|
+| **QuietComfort Headphones (2023)** · `0x4075` | ✅ Verified | Modes, noise control, EQ, sidetone, devices and multipoint, battery and charging, rename, power off |
+| **QC 2 / QC Ultra-generation headphones** · `0x4083` | ✅ Verified | Everything above, plus noise-cancelling strength, Immersive Audio and the Shortcut button |
+| **QC Ultra Earbuds, QC Earbuds II** and other models with noise-control modes | 🟡 Expected | Each feature the headphones report. The mode layout is detected automatically |
+| **QC35 / QC35 II** | 🟡 Expected | Battery, name, devices, multipoint, power, noise cancelling Off / Low / High |
+| **NC700** and others whose only noise control is the older level setting | 🟠 Partial | Everything except noise cancelling (that setting's write format is unknown) |
+
+**Verified** means tested on real hardware. **Expected** means the model uses
+the same protocol and bosectl detects what it supports, but nobody has tested
+it yet. If you have one, a short report helps a lot. Run:
+
+```sh
+make probe      # quit bosectl first; writes docs/devices/probe-<time>.json
+```
+
+and attach the file to an issue. Adding a model is data, not code; see
+[docs/adding-a-product.md](docs/adding-a-product.md).
 
 ## Install
 
-### From a release (recommended)
+Requires **macOS 26 on Apple silicon**.
 
-1. Download **`BoseBuddy-1.1.4.dmg`** from the
-   [Releases](../../releases) page.
-2. Open the DMG and drag **BoseBuddy** to **Applications**. Eject the DMG.
-3. **The first launch is blocked by Gatekeeper.** BoseBuddy is ad-hoc signed
-   and not notarized, so macOS says it can’t verify the app. This is expected.
-   Open it once with one of these:
+1. Download **`bosectl-mac-2.0.0.dmg`** from
+   [Releases](https://github.com/krishbinpaudel/bosectl-mac/releases/latest).
+2. Drag **bosectl** to **Applications**.
+3. The first launch is blocked by Gatekeeper because the app isn't
+   notarized. Right-click it and choose **Open**, or go to **System Settings →
+   Privacy & Security → Open Anyway**. Or run:
 
-   - **Right-click → Open** in Applications, then **Open**.
-   - Double-click it, click **Done** (not **Move to Trash**), then go to
-     **System Settings → Privacy & Security → Open Anyway**.
-   - Or clear the quarantine flag:
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/bosectl.app
+   ```
 
-     ```sh
-     xattr -dr com.apple.quarantine /Applications/BoseBuddy.app
-     open /Applications/BoseBuddy.app
-     ```
+   Don't click **Move to Trash**. Full walkthrough: [INSTALL.md](INSTALL.md).
+4. Allow **Bluetooth** access when asked.
+5. Connect the headphones to this Mac as usual. bosectl attaches on its own.
 
-   Full walkthrough with every dialog: **[INSTALL.md](INSTALL.md)**.
+Moving from BoseBuddy? Quit BoseBuddy first; the headphones allow one control
+connection at a time. Your settings come across automatically.
 
-   > **Do not click “Move to Trash.”** That deletes the app. Gatekeeper is
-   > asking you to confirm an unsigned download, not reporting a virus.
+## Using it
 
-4. macOS asks for **Bluetooth** access. Click **Allow**. This happens once per
-   install — the app uses a stable code requirement so later launches and
-   rebuilds reuse the grant.
-5. Connect the headphones to this Mac from the headphones: press the
-   **Bluetooth button** to switch the connection to the Mac, or open the
-   **Bose app** on your iPhone/iPad/Android and select this Mac.
-6. Open BoseBuddy. It attaches automatically; if not, click **Connect**.
-7. Click the **Bose logo** in the menu bar.
+- **Click the menu bar icon** to open the panel. Click a device to connect or
+  disconnect it. When both audio connections are in use, bosectl drops the
+  non-Mac device, or asks you which one if you turn that on in the gear menu.
+- **Gear menu**: rename the headphones, the battery in the menu bar, launch
+  at login, show or hide disconnected and unnamed devices, power off, the
+  setup guide.
+- **Spotlight / Siri / Shortcuts**: search "ANC", "aware", "spatial",
+  "battery", "connect" or "multipoint".
 
-<p align="center">
-  <img src="docs/onboarding.png" width="420" alt="BoseBuddy setup guide">
-</p>
-
-### First-run checklist
-
-- [ ] BoseBuddy is in **Applications** (not the DMG or Downloads).
-- [ ] Gatekeeper has been cleared once — right-click **Open**, or
-      **System Settings → Privacy & Security → Open Anyway**.
-- [ ] macOS Bluetooth permission is granted (System Settings → Privacy &
-      Security → Bluetooth).
-- [ ] The headphones are connected to this Mac (side button or Bose app).
-- [ ] BoseBuddy says `Connected to: Mac + iPhone` and shows the headphones.
-
-### Why is it unsigned?
-
-Notarization requires a paid Apple Developer ID. BoseBuddy is a local,
-open-source utility, so releases are ad-hoc signed. Gatekeeper asks once; the
-full source is available and can be rebuilt with `make package`. The app has no
-networking, accounts, telemetry, or cloud.
-
-## Pairing and connecting
-
-BoseBuddy uses the Mac’s existing Bluetooth pairing and opens the headphones’
-RFCOMM channel.
-
-- **First time:** connect the headphones to this Mac from the headphones' 
-  **Bluetooth button**, or from the **Bose app** on your iPhone/iPad/Android
-  and select this Mac. Open BoseBuddy; it attaches automatically.
-- **After a headphone restart:** press the Bluetooth button to switch the
-  connection back to the Mac, or use the Bose app. BoseBuddy reattaches; there
-  is no separate re-pair.
-- **If the Mac is not connected:** BoseBuddy cannot control the headphones.
-  This is intentional. Connect the Mac from the headphones' Bluetooth button or
-  the Bose app first.
-- The headphones support two audio devices at once. The Mac must be one of
-  them; the other slot is free for your phone or tablet. If both slots are
-  taken by other devices, disconnect one or use the headphones’ Bluetooth
-  button to switch.
-
-The iPhone’s Bose app can hold one of the two audio connections. If the Mac
-cannot connect, disconnect the phone or use the headphones’ Bluetooth button to
-free a slot.
-
-## Using BoseBuddy
-
-The header shows what the headphones are connected to:
-
-```
-Connected to: Mac + iPhone
-```
-
-- **Mac** and **iPhone** are the devices connected to the headphones (up to
-  two).
-- A **green dot** in the device list means that device is connected.
-- A **speaker icon** marks the device currently playing.
-- The Mac row shows **Control + Audio** when BoseBuddy is connected and the
-  Mac’s audio is on.
-
-### Devices
-
-| Action | What it does |
-|---|---|
-| **Connect audio** on *This Mac* | Brings the Mac’s audio online without dropping the other device. |
-| **Disconnect** | Drops that device’s audio. BoseBuddy stays connected. |
-| **Connect / Switch** on another device | Connects it. If both slots are full, the chooser asks what to drop. |
-| **Multipoint** | Turns two-device mode on or off. |
-
-<p align="center">
-  <img src="docs/switch.png" width="360" alt="Choose which device to disconnect">
-</p>
-
-By default, switching disconnects the **non-Mac** device automatically. Turn on
-**Ask which device to disconnect** in the gear menu to choose which device to
-drop instead.
-
-Unnamed stale entries in the headphones' paired-device memory are hidden by
-default. Turn on **Show unnamed devices** in the gear menu to reveal them.
-
-### Menu bar
-
-The Bose logo shows the battery percentage. Click it to open the panel. The
-gear menu has:
-
-- Setup Guide…
-- Reconnect control
-- Ask which device to disconnect
-- Show battery in menu bar
-- Launch at login
-- Open Bluetooth Settings
-- Power off headphones
-- Quit
-
-## Troubleshooting
-
-**BoseBuddy doesn’t appear in the menu bar.**
-The menu bar may be full. Quit other menu bar apps, or run BoseBuddy again from
-Applications. The setup guide opens automatically on first launch.
-
-**“Headphones not connected.”**
-Connect the headphones to this Mac from the headphones' **Bluetooth button** or
-the **Bose app**, then click **Connect** in BoseBuddy. The app cannot control
-the headphones while the Mac is disconnected.
-
-**“Couldn’t reach the headphones.”**
-Make sure they are powered on and connected to this Mac. Press the headphones'
-Bluetooth button to switch to the Mac, or use the Bose app. If both audio slots
-are taken, disconnect one.
-
-**Control stops after a phone connects.**
-The headphones allow two audio devices. The phone may have taken a slot; use the
-headphones’ Bluetooth button to switch back to the Mac, or disconnect the phone
-in BoseBuddy if it is listed.
-
-**Mac audio doesn’t show up.**
-Click **Connect audio** on *This Mac*, then choose the headphones in
-**System Settings → Sound**. If it still doesn’t appear, press the Bluetooth
-button on the headphones once.
-
-**The Bluetooth prompt appears again after an update.**
-macOS ties the permission to the app’s code signature. Releases use a stable
-designated requirement, so this should only happen once per install. If you
-build from source with a different signature, macOS may ask again.
-
-**Gatekeeper blocks the app.**
-See **[INSTALL.md](INSTALL.md)**. Right-click **Open**, or use **System
-Settings → Privacy & Security → Open Anyway**. Do not click **Move to Trash**.
-
-**Diagnostics.**
-BoseBuddy writes a capped log to `~/Library/Logs/BoseBuddy.log` with connection,
-peer, and audio-profile transitions.
+Diagnostics go to `~/Library/Logs/bosectl.log` (capped at 512 KB). Attach it
+to bug reports.
 
 ## Build from source
 
-Requirements: macOS 26+, Xcode 26+ (Swift 6.2+).
+Requires macOS 26 and Xcode 26 (Swift 6.2).
 
 ```sh
-git clone https://github.com/anmolsdua/BoseBuddy.git
-cd BoseBuddy
+git clone https://github.com/krishbinpaudel/bosectl-mac.git
+cd bosectl-mac
 make test       # unit tests, no hardware needed
-make build      # dist/BoseBuddy.app (Apple silicon)
-make package    # dist/release/*.zip, *.dmg, source zip
-make probe      # read-only dump of what the connected headphones support
+make build      # dist/bosectl.app (Apple silicon, ad-hoc signed)
+make install    # copy to /Applications and launch
+make package    # dist/release: dmg, zip, source zip, SHA256SUMS
 ```
 
-`swift run BoseBuddy --snapshot out.png` renders the panel against a
-simulated QC Headphones, without hardware.
-
-`make install` copies the app to `/Applications` and launches it.
-
-The build signs ad-hoc with a stable designated requirement:
-
-```
-designated => identifier "com.bosebuddy.app"
-```
-
-That keeps the Bluetooth TCC grant stable across rebuilds. The app is not
-notarized.
+`swift run bosectl --snapshot out.png` renders the panel against simulated
+headphones.
 
 ### Architecture
 
-BoseBuddy is a Swift package with strictly downward dependencies. Each layer
-is tested on its own; everything above the transport runs against a scripted
-fake device in tests.
-
 ```
-BoseBuddy (app shell) ─▶ BoseBuddyCore ─▶ BoseKit ─▶ BoseTransport ─▶ BMAP
-                              └────────▶ BoseSystem ─┘
+bosectl (app shell) ─▶ BosectlCore ─▶ BoseKit ─▶ BoseTransport ─▶ BMAP
+                            └───────▶ BoseSystem ─┘
 bose-probe (CLI) ─▶ BoseKit, BoseSystem
 ```
 
 | Module | Responsibility |
 |---|---|
-| `BMAP` | Pure protocol: packets, streaming framer, bounds-checked byte readers. No I/O. |
-| `BoseTransport` | RFCOMM channel on a dedicated Bluetooth thread (event-driven, no polling) and the request correlator: one request in flight, replies matched by address, unsolicited packets published as notifications, deadlines and link loss handled exactly once. |
-| `BoseKit` | Device session: capability discovery, one module per feature (`Features/`), product profiles as data, the peer-switch policy. |
-| `BoseSystem` | macOS integration: paired-device discovery by Bluetooth Device ID (vendor `0x009E`), CoreAudio route observer, preferences, logging. |
-| `BoseBuddyCore` | `AppModel`, `ConnectionCoordinator` (when to attach), SwiftUI views. |
+| `BMAP` | Packets, streaming framer, bounds-checked readers. No I/O. |
+| `BoseTransport` | RFCOMM on a dedicated Bluetooth thread; matches replies to requests; publishes unsolicited status as notifications. |
+| `BoseKit` | Device session, capability discovery, one module per feature, product profiles as data. |
+| `BoseSystem` | Finding paired headphones, CoreAudio routes, preferences, logging. |
+| `BosectlCore` | App model, connection coordinator, SwiftUI views. |
 
-**Adding a feature:** create one type conforming to `Feature` in
-`Sources/BoseKit/Features/` and add it to `FeatureRegistry`. The session
-instantiates it only if the connected device supports its functions.
-
-**Adding a product:** add a `ProductProfile` to `ProductProfiles.known` with
-its product ID and anything discovery can't tell (channel order, labels,
-quirks). Run `make probe` to capture what it supports.
-
-## Protocol
-
-BMAP packets are `[fblock, function, flags, length, payload…]`; the low nibble
-of `flags` is the operator (`GET`, `SETGET`, `START`, `STATUS`, `ERROR`, …).
-
-BoseBuddy talks BMAP over Bluetooth RFCOMM:
-
-| Item | Value |
-|---|---|
-| Transport | RFCOMM (SPP) |
-| Channel | Advertised Serial Port channel, then 8, 2, 9 |
-| Connection | The Mac’s existing pairing |
-
-Device management commands:
-
-| Action | Packet |
-|---|---|
-| List paired devices | `GET [4.4]` |
-| Device info | `GET [4.5] <mac>` |
-| Connect a device | `START [4.1] [0x00, mac…]` |
-| Disconnect a device | `START [4.2] [mac…]` |
-| Active source | `GET [5.1]` |
-| Multipoint | `GET/SETGET [1.10]` |
-| Modes | `START [31.1]` + `[31.6]` status |
-| Switch mode | `START [31.3] [index, announce]` |
-| Equalizer | `GET/SETGET [1.7]` |
-| Battery | `GET [2.2]` |
-
-The same `CONNECT` command is used for *This Mac* to bring up A2DP on demand.
-
-> **Why must the Mac be connected?** BoseBuddy uses the Mac’s Bluetooth
-> connection and its existing pairing. There is no separate control channel to
-> set up.
+To add a feature, write one `Feature` type in `Sources/BoseKit/Features/` and
+register it. The session only creates it when the headphones support it.
 
 ## Privacy
 
-BoseBuddy has no networking, accounts, telemetry, or cloud. Everything stays
-between the Mac and the headphones. The only local file it writes is
-`~/Library/Logs/BoseBuddy.log` (capped at 512 KB).
+No networking, accounts, analytics or cloud. Everything stays between the
+Mac and the headphones.
 
 ## Credits
 
-Protocol work builds on:
+bosectl exists because of other people's work:
 
-- [aaronsb/bosectl](https://github.com/aaronsb/bosectl) — BMAP reverse
-  engineering for QC Ultra and QuietComfort.
-- [MadEyez/quietrebellion](https://github.com/MadEyez/quietrebellion) — Android
-  and Windows ports.
-- [Gadgetbridge](https://gadgetbridge.org/gadgets/headphones/bose/) — Bose
+- **[BoseBuddy](https://github.com/anmolsdua/BoseBuddy)** by
+  [anmolsdua](https://github.com/anmolsdua), the app this is forked from (MIT).
+  The idea, the original menu bar app, multipoint management, the setup guide
+  and much of the user-facing copy come from BoseBuddy.
+- **[aaronsb/bosectl](https://github.com/aaronsb/bosectl)**: BMAP reverse
+  engineering for QC Ultra and QuietComfort. A separate project; this app
+  shares the name's idea but not its code.
+- **[MadEyez/quietrebellion](https://github.com/MadEyez/quietrebellion)**:
+  Android and Windows ports.
+- **[based-connect](https://github.com/Denton-L/based-connect)**: the QC35
+  noise-cancelling format.
+- **[Gadgetbridge](https://gadgetbridge.org/gadgets/headphones/bose/)**:
   multipoint management reference.
 
-BoseBuddy is unaffiliated with Bose. Bose and QuietComfort are trademarks of Bose
-Corporation.
+## Disclaimer
 
-## Support
-
-BoseBuddy is free and open source. If it saves you a trip to the phone app, you
-can [buy me a coffee](https://buymeacoffee.com/buddiapps) — completely
-optional.
+bosectl is an independent, community-made project. It is **not affiliated
+with, endorsed by, sponsored by or connected to Bose Corporation**. Bose,
+QuietComfort and related product names are trademarks of Bose Corporation.
+They are used here only to say which headphones the app works with. bosectl
+contains no Bose software, firmware, logos or artwork. Its protocol support
+comes from independent, publicly documented reverse engineering. Use it at
+your own risk.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT, like BoseBuddy. See [LICENSE](LICENSE). The original BoseBuddy copyright
+notice is kept, as the license requires.

@@ -1,10 +1,25 @@
 # Changelog
 
-## 2.0.0 — unreleased
+## 2.0.0 — 2026-11-22 · bosectl
 
-A ground-up rebuild for stability and extensibility. Behaviour you rely on is
-unchanged: opening BoseBuddy never starts an audio connection, switching drops
-the non-Mac device by default, and settings carry over.
+The first release of **bosectl**, a fork of BoseBuddy 1.1.4 (entries below
+2.0.0 are BoseBuddy's history). A ground-up rebuild for stability and more
+headphones. Behaviour you rely on is unchanged: opening the app never starts an
+audio connection, switching drops the non-Mac device by default, and
+BoseBuddy's settings are imported on first launch.
+
+- **Renamed to bosectl**, with a new, original app icon. Not affiliated with Bose.
+- **Menu bar**: headphones icon, the model's short name beside it, and a
+  battery bar beneath, coloured only when low (red) or charging (green).
+- **Rename headphones** from the gear menu or by double-clicking the name.
+- **Several Bose headphones**: choose which one to control from the header.
+- **Broader product support**: features come from the headphones' own block
+  listing; the mode-record layout is detected; QC35-generation noise
+  cancelling (Off / Low / High).
+- **Panel no longer steals focus**; the first click in it always works.
+- **Multipoint switch** beside the Devices heading; disconnected devices
+  are hidden behind "Show N Disconnected".
+- Spotlight finds actions without typing the app name first ("ANC off").
 
 **Requires macOS 26 on Apple silicon.**
 

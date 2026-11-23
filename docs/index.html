@@ -3,262 +3,202 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BoseBuddy — Bose multipoint control for macOS</title>
-  <meta name="description" content="A free, open-source macOS menu bar app to manage Bose QuietComfort multipoint connections, battery, modes, and EQ. No phone app, no account, no cloud.">
-  <meta name="theme-color" content="#08090b">
+  <title>bosectl: Bose headphones in your Mac menu bar</title>
+  <meta name="description" content="bosectl is a free, open-source macOS menu bar app for Bose headphones: noise control, connected devices, battery and EQ. No phone app, no account, no cloud. A fork of BoseBuddy. Not affiliated with Bose.">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="canonical" href="https://bosebuddy.com/">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="BoseBuddy — Bose multipoint control for macOS">
-  <meta property="og:description" content="Manage the devices connected to your Bose QuietComfort headphones from the macOS menu bar. Free and open source.">
-  <meta property="og:url" content="https://bosebuddy.com/">
-  <meta property="og:image" content="https://bosebuddy.com/popover.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="styles.css">
+  <meta property="og:title" content="bosectl: Bose headphones in your Mac menu bar">
+  <meta property="og:description" content="Noise control, devices, battery and EQ for Bose headphones, from the macOS menu bar. Free and open source.">
+  <meta property="og:image" content="https://krishbinpaudel.github.io/bosectl-mac/popover.png">
+  <style>
+    :root {
+      --bg: #f6f7fb; --surface: #ffffff; --text: #12141c; --muted: #5d6273;
+      --line: #e3e5ee; --accent: #2f7cf6; --accent-2: #2ec9b4; --chip: #eef1f8;
+      --ok: #1f9d57; --warn: #b7791f; --part: #c05621;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b0c11; --surface: #14161e; --text: #eceef5; --muted: #9aa0b4;
+        --line: #252836; --accent: #5b9bff; --accent-2: #4fe0cc; --chip: #1c1f2b;
+        --ok: #4ade80; --warn: #fbbf24; --part: #fb923c;
+        color-scheme: dark;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+    nav { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(180%) blur(16px);
+          background: color-mix(in srgb, var(--bg) 78%, transparent); border-bottom: 1px solid var(--line); }
+    nav .wrap { display: flex; align-items: center; gap: 20px; height: 56px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); }
+    .brand img { width: 28px; height: 28px; }
+    nav .links { margin-left: auto; display: flex; gap: 18px; font-size: 14px; }
+    nav .links a { color: var(--muted); }
+    @media (max-width: 640px) { nav .links a.optional { display: none; } }
+
+    .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: center; padding: 72px 16px 40px; }
+    @media (max-width: 820px) { .hero { grid-template-columns: 1fr; padding-top: 40px; } }
+    .eyebrow { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted);
+               background: var(--chip); border: 1px solid var(--line); padding: 4px 12px; border-radius: 999px; }
+    h1 { font-size: clamp(38px, 6vw, 60px); line-height: 1.05; letter-spacing: -0.03em; margin: 18px 0 16px; }
+    .grad { background: linear-gradient(90deg, var(--accent-2), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lede { font-size: 19px; color: var(--muted); max-width: 34em; margin: 0 0 28px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; font-weight: 600;
+           background: var(--accent); color: #fff; border: 1px solid transparent; }
+    .btn:hover { text-decoration: none; filter: brightness(1.08); }
+    .btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+    .fine { font-size: 13px; color: var(--muted); margin-top: 14px; }
+    .hero > div { min-width: 0; }
+    img { max-width: 100%; height: auto; }
+    .shot { justify-self: center; max-width: 340px; width: 100%; }
+    .shot img { width: 100%; border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.28), 0 0 0 1px var(--line); display: block; }
+
+    .menubar { margin: 8px auto 0; max-width: 640px; background: #0b0c11; border-radius: 14px; padding: 14px; border: 1px solid var(--line); }
+    .menubar img { width: 100%; display: block; }
+    .caption { text-align: center; color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+
+    section { padding: 56px 0; }
+    h2 { font-size: clamp(26px, 3.6vw, 36px); letter-spacing: -0.02em; margin: 0 0 8px; }
+    .sub { color: var(--muted); margin: 0 0 28px; max-width: 42em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+    .card h3 { margin: 0 0 6px; font-size: 17px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+    .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 8px; letter-spacing: .02em; text-transform: uppercase; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 560px; }
+    th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+    th { font-size: 13px; color: var(--muted); font-weight: 600; }
+    td code { font-size: 12px; color: var(--muted); }
+    .status { font-weight: 600; white-space: nowrap; }
+    .s-ok { color: var(--ok); } .s-exp { color: var(--warn); } .s-part { color: var(--part); }
+
+    ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+    ol.steps li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 18px 18px 64px; position: relative; }
+    ol.steps li::before { content: counter(s); position: absolute; left: 18px; top: 16px; width: 30px; height: 30px; border-radius: 50%;
+                          background: var(--chip); display: grid; place-items: center; font-weight: 700; color: var(--accent); }
+    pre { background: var(--chip); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; font-size: 13px; margin: 10px 0 0; }
+
+    ul.credits { padding-left: 20px; margin: 0; }
+    ul.credits li { margin: 8px 0; color: var(--muted); }
+    ul.credits li strong a { font-weight: 600; }
+    footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 13px; }
+    footer p { max-width: 60em; }
+  </style>
 </head>
 <body>
-  <header class="nav">
-    <div class="wrap nav-inner">
-      <a class="brand" href="#top">
-        <img src="icon.png" alt="" width="28" height="28">
-        <span>BoseBuddy</span>
-      </a>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#features">Features</a>
-        <a href="#screenshots">Screenshots</a>
-        <a href="#install">Install</a>
-        <a href="#faq">FAQ</a>
-      </nav>
-      <div class="nav-actions">
-        <a class="github-link" href="https://github.com/anmolsdua/BoseBuddy" target="_blank" rel="noopener">GitHub</a>
-        <a class="coffee-nav" href="https://buymeacoffee.com/buddiapps" target="_blank" rel="noopener" data-support title="Buy Me a Coffee">☕ <span class="coffee-full">Buy Me a </span>Coffee</a>
-        <button class="btn btn-small" type="button" data-download>Download</button>
+  <nav>
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="icon.png" alt=""> bosectl</a>
+      <div class="links">
+        <a class="optional" href="#new">What's new</a>
+        <a href="#headphones">Headphones</a>
+        <a class="optional" href="#install">Install</a>
+        <a href="https://github.com/krishbinpaudel/bosectl-mac">GitHub</a>
       </div>
     </div>
-  </header>
+  </nav>
 
-  <main>
-    <section class="hero wrap" id="top">
-      <div class="hero-copy">
-        <div class="pill"><span class="pill-dot"></span> Free &amp; open source · macOS 14+</div>
+  <main id="top">
+    <div class="wrap hero">
+      <div>
+        <span class="eyebrow">Free &amp; open source · macOS 26 · Apple silicon</span>
         <h1>Your Bose headphones,<br><span class="grad">in the menu bar.</span></h1>
-        <p class="lede">Switch the devices connected to your QuietComfort headphones, bring the Mac’s audio online, and check battery, modes, and EQ — without reaching for the phone app.</p>
-        <div class="hero-actions">
-          <button class="btn" type="button" data-download>Download for macOS</button>
-          <a class="btn btn-ghost" href="https://github.com/anmolsdua/BoseBuddy" target="_blank" rel="noopener">View on GitHub</a>
+        <p class="lede">Noise control, connected devices, battery, EQ and more, without reaching for your phone. No account, no cloud.</p>
+        <div class="actions">
+          <a class="btn" href="https://github.com/krishbinpaudel/bosectl-mac/releases/latest/download/bosectl-mac-2.0.0.dmg">Download for macOS</a>
+          <a class="btn ghost" href="https://github.com/krishbinpaudel/bosectl-mac">View on GitHub</a>
         </div>
-        <p class="fine">Apple Silicon &amp; Intel · No account · No cloud</p>
+        <p class="fine">Version 2.0.0 · A fork of <a href="https://github.com/anmolsdua/BoseBuddy">BoseBuddy</a> · Not affiliated with Bose</p>
       </div>
-      <div class="hero-visual">
-        <div class="shot-frame hero-shot">
-          <img src="popover.png" alt="BoseBuddy menu bar panel showing Mac and iPhone connected to Bose QC Headphones" width="720" height="1124">
+      <div class="shot"><img src="popover.png" alt="The bosectl panel: noise control, Immersive Audio, connected devices and Multipoint" width="640" height="1072"></div>
+    </div>
+
+    <div class="wrap">
+      <div class="menubar"><img src="menubar.png" alt="Menu bar item states: normal, low battery in red, charging in green, unknown model, and battery hidden" width="1200" height="120"></div>
+      <p class="caption">The menu bar item: the model beside the icon, a battery bar beneath. It's coloured only when the battery is low or charging.</p>
+    </div>
+
+    <section id="new">
+      <div class="wrap">
+        <h2>What's new compared with BoseBuddy</h2>
+        <p class="sub">bosectl started from BoseBuddy 1.1.4 and rebuilt it for stability and more headphones. Everything you relied on still works, and your BoseBuddy settings carry over.</p>
+        <div class="grid">
+          <div class="card"><span class="tag">Menu bar</span><h3>See it at a glance</h3><p>The model's short name beside the icon and a battery bar beneath it. Red when low, green when charging, plain otherwise.</p></div>
+          <div class="card"><span class="tag">Controls</span><h3>More of your headphones</h3><p>Noise-cancelling strength, Immersive Audio, the Shortcut button, and Off / Low / High on QC35-generation headphones.</p></div>
+          <div class="card"><span class="tag">Devices</span><h3>Rename and switch</h3><p>Rename your headphones, switch between several Bose headphones, and turn on Multipoint right next to your device list.</p></div>
+          <div class="card"><span class="tag">Spotlight &amp; Siri</span><h3>Just type "ANC off"</h3><p>Spotlight, Siri and Shortcuts actions for noise control, modes, devices, multipoint and battery.</p></div>
+          <div class="card"><span class="tag">Panel</span><h3>Stays out of your way</h3><p>A Control Center-style Liquid Glass panel that doesn't take focus from your app, so the first click always works.</p></div>
+          <div class="card"><span class="tag">Compatibility</span><h3>Detects what your model can do</h3><p>bosectl asks the headphones which features they have and shows only those, instead of hard-coding one model.</p></div>
+          <div class="card"><span class="tag">Reliability</span><h3>Rebuilt from the ground up</h3><p>Event-driven Bluetooth, no polling and no fixed sleeps. Every command is confirmed by the headphones, and 270 unit tests cover it.</p></div>
+          <div class="card"><span class="tag">Battery</span><h3>Light on your headphones</h3><p>With the panel closed, the only thing it reads is the battery, every five minutes.</p></div>
         </div>
       </div>
     </section>
 
-    <section class="section wrap" id="features">
-      <div class="section-head">
-        <p class="eyebrow">What it does</p>
-        <h2>Multipoint, finally on the Mac.</h2>
-        <p class="section-sub">Bose only offers device management in its phone app. BoseBuddy puts the same controls in your menu bar.</p>
-      </div>
-      <div class="feature-grid">
-        <article class="feature">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="13" height="9" rx="1.5"/><path d="M6 17h6"/><path d="M9 13v4"/><rect x="16.5" y="10" width="5" height="10" rx="1.3"/><path d="M18 18h2"/></svg>
-          </div>
-          <h3>Switch paired devices</h3>
-          <p>See the devices paired to the headphones and connect, disconnect, or switch them from the menu bar.</p>
-        </article>
-        <article class="feature">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 7v10"/><path d="M20 10v4"/></svg>
-          </div>
-          <h3>Mac audio on demand</h3>
-          <p><strong>Connect audio</strong> brings this Mac online as an audio device without dropping the other connection.</p>
-        </article>
-        <article class="feature">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 10v4"/><rect x="4.5" y="9.5" width="8" height="5" rx="1"/></svg>
-          </div>
-          <h3>Battery, modes, EQ</h3>
-          <p>Battery and charging state, Quiet / Aware modes, multipoint, and a 3-band EQ where the headphones support it.</p>
-        </article>
-        <article class="feature">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
-          </div>
-          <h3>Private by design</h3>
-          <p>No account, no cloud, no telemetry. Everything happens between the Mac and the headphones over Bluetooth.</p>
-        </article>
-        <article class="feature">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="4" rx="1.5"/><circle cx="5.5" cy="6" r=".8" fill="currentColor"/><path d="M4 11h16"/><path d="M4 15h10"/><path d="M4 19h7"/></svg>
-          </div>
-          <h3>Native menu bar</h3>
-          <p>A tiny status item with the battery percentage. Click it to manage everything; there is no dock icon or window.</p>
-        </article>
-        <article class="feature">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10"/><path d="M7 17h10"/><path d="M12 3v18"/><circle cx="12" cy="12" r="9"/></svg>
-          </div>
-          <h3>Automatic switching</h3>
-          <p>When both audio slots are full, the non-Mac device is dropped by default so the Mac keeps its connection. A chooser is optional.</p>
-        </article>
+    <section id="headphones">
+      <div class="wrap">
+        <h2>Supported headphones</h2>
+        <p class="sub">"Verified" means tested on real hardware. "Expected" means the model uses the same protocol and bosectl detects what it supports, but it hasn't been tested yet. Have one? <a href="https://github.com/krishbinpaudel/bosectl-mac/blob/main/docs/adding-a-product.md">A probe report</a> is all it takes.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Headphones</th><th>Status</th><th>What works</th></tr></thead>
+            <tbody>
+              <tr><td><strong>QuietComfort Headphones (2023)</strong><br><code>0x4075</code></td><td class="status s-ok">✓ Verified</td><td>Modes, noise control, EQ, sidetone, devices and multipoint, battery and charging, rename, power off</td></tr>
+              <tr><td><strong>QC 2 / QC Ultra-generation headphones</strong><br><code>0x4083</code></td><td class="status s-ok">✓ Verified</td><td>All of the above, plus noise-cancelling strength, Immersive Audio and the Shortcut button</td></tr>
+              <tr><td><strong>QC Ultra Earbuds, QC Earbuds II</strong> and other models with noise-control modes</td><td class="status s-exp">● Expected</td><td>Each feature the headphones report. The mode layout is detected automatically</td></tr>
+              <tr><td><strong>QC35 / QC35 II</strong></td><td class="status s-exp">● Expected</td><td>Battery, name, devices, multipoint, power, noise cancelling Off / Low / High</td></tr>
+              <tr><td><strong>NC700</strong> and others with only the older level setting</td><td class="status s-part">◐ Partial</td><td>Everything except noise cancelling</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <section class="section wrap" id="screenshots">
-      <div class="section-head">
-        <p class="eyebrow">Screenshots</p>
-        <h2>Small, focused, out of the way.</h2>
-      </div>
-      <div class="shot-grid">
-        <figure class="shot-card">
-          <img src="popover.png" alt="Devices panel with Mac and iPhone connected" loading="lazy" width="720" height="1124">
-          <figcaption>See who’s connected. Green means connected; the speaker marks the active source.</figcaption>
-        </figure>
-        <figure class="shot-card">
-          <img src="switch.png" alt="Optional chooser asking which device to disconnect" loading="lazy" width="720" height="1124">
-          <figcaption>Opt in to the chooser if you want to pick which device gets dropped.</figcaption>
-        </figure>
-        <figure class="shot-card">
-          <img src="onboarding.png" alt="BoseBuddy first-run setup guide" loading="lazy" width="1040" height="1200">
-          <figcaption>First-run setup covers permissions and the one-time connection.</figcaption>
-        </figure>
+    <section id="install">
+      <div class="wrap">
+        <h2>Install</h2>
+        <p class="sub">About two minutes. Requires macOS 26 on Apple silicon.</p>
+        <ol class="steps">
+          <li><strong>Download the DMG</strong> from <a href="https://github.com/krishbinpaudel/bosectl-mac/releases/latest">Releases</a> and drag <strong>bosectl</strong> to Applications.</li>
+          <li><strong>Open it past Gatekeeper.</strong> bosectl isn't notarized, so right-click it and choose <em>Open</em>, or use <em>System Settings → Privacy &amp; Security → Open Anyway</em>. Don't click <em>Move to Trash</em>.
+            <pre>xattr -dr com.apple.quarantine /Applications/bosectl.app</pre></li>
+          <li><strong>Allow Bluetooth</strong> and connect your headphones to the Mac as usual. bosectl attaches on its own. Coming from BoseBuddy? Quit it first.</li>
+        </ol>
       </div>
     </section>
 
-    <section class="section wrap" id="install">
-      <div class="section-head">
-        <p class="eyebrow">Install</p>
-        <h2>Two minutes, then it’s in your menu bar.</h2>
-      </div>
-      <div class="steps">
-        <div class="step">
-          <div class="step-number">1</div>
-          <h3>Download the DMG</h3>
-          <p>Grab the latest release. It’s a universal build for Apple Silicon and Intel.</p>
-          <button class="text-link" type="button" data-download>Download BoseBuddy →</button>
-        </div>
-        <div class="step">
-          <div class="step-number">2</div>
-          <h3>Drag it to Applications</h3>
-          <p>The build is ad-hoc signed, not notarized. On first launch, right-click <strong>BoseBuddy → Open</strong>, or use <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.</p>
-        </div>
-        <div class="step">
-          <div class="step-number">3</div>
-          <h3>Connect and open it</h3>
-          <p>Connect the headphones to this Mac from the headphones’ Bluetooth button or the Bose app, then open BoseBuddy. It attaches to that existing connection.</p>
-        </div>
-      </div>
-      <div class="note">
-        <strong>Gatekeeper tip:</strong> don’t click “Move to Trash.” If macOS still blocks it, run
-        <code>xattr -dr com.apple.quarantine /Applications/BoseBuddy.app</code>.
-      </div>
-    </section>
-
-    <section class="section wrap" id="compatibility">
-      <div class="compat">
-        <div>
-          <p class="eyebrow">Compatibility</p>
-          <h2>Built for QuietComfort.</h2>
-          <p class="section-sub">Tested on Bose QC Headphones. The same BMAP protocol family drives QC Ultra, QC45, and NC700, so the core features should work.</p>
-        </div>
-        <ul class="compat-list">
-          <li><span class="tick">✓</span> <strong>QC Headphones</strong> — tested</li>
-          <li><span class="tick">✓</span> <strong>QC Ultra / QC45 / NC700</strong> — expected</li>
-          <li><span class="muted">—</span> Immersive Audio / wind block not exposed</li>
-          <li><span class="muted">—</span> One Bose headphone at a time</li>
+    <section id="credits">
+      <div class="wrap">
+        <h2>Credits</h2>
+        <p class="sub">bosectl stands on other people's work.</p>
+        <ul class="credits">
+          <li><strong><a href="https://github.com/anmolsdua/BoseBuddy">BoseBuddy</a></strong> by <a href="https://github.com/anmolsdua">anmolsdua</a>: the MIT-licensed app this is forked from. The idea, the original menu bar app, multipoint management and the setup guide come from it.</li>
+          <li><strong><a href="https://github.com/aaronsb/bosectl">aaronsb/bosectl</a></strong>: BMAP reverse engineering for QC Ultra and QuietComfort. A separate project.</li>
+          <li><strong><a href="https://github.com/MadEyez/quietrebellion">quietrebellion</a></strong>: Android and Windows ports.</li>
+          <li><strong><a href="https://github.com/Denton-L/based-connect">based-connect</a></strong>: the QC35 noise-cancelling format.</li>
+          <li><strong><a href="https://gadgetbridge.org/gadgets/headphones/bose/">Gadgetbridge</a></strong>: multipoint management reference.</li>
         </ul>
-      </div>
-    </section>
-
-    <section class="section wrap" id="faq">
-      <div class="section-head">
-        <p class="eyebrow">FAQ</p>
-        <h2>Good to know.</h2>
-      </div>
-      <div class="faq">
-        <details>
-          <summary>Do I need to keep the Mac connected?</summary>
-          <p>Yes. BoseBuddy uses the Mac’s existing Bluetooth connection, so the Mac must be one of the two connected devices. It attaches to that connection and never starts a new one just because you opened it.</p>
-        </details>
-        <details>
-          <summary>Will it work with the QC Ultra?</summary>
-          <p>Core features are expected to work because the QC Ultra uses the same protocol family. Model-specific extras like Immersive Audio aren’t exposed. If it doesn’t connect, the log at <code>~/Library/Logs/BoseBuddy.log</code> will help.</p>
-        </details>
-        <details>
-          <summary>Why does macOS warn when I open it?</summary>
-          <p>The app is ad-hoc signed, not notarized. There’s no Apple Developer ID behind it. Right-click → Open once, or use System Settings → Privacy &amp; Security → Open Anyway. The source is on GitHub.</p>
-        </details>
-        <details>
-          <summary>Does it collect any data?</summary>
-          <p>No. No networking, accounts, telemetry, or cloud. The only file it writes is a capped local log at <code>~/Library/Logs/BoseBuddy.log</code>.</p>
-        </details>
-        <details>
-          <summary>Is it free?</summary>
-          <p>Yes, MIT licensed. If it’s useful, there’s an optional tip jar — you can always choose $0 and just download.</p>
-        </details>
-      </div>
-    </section>
-
-    <section class="section wrap">
-      <div class="support">
-        <div>
-          <p class="eyebrow">Support</p>
-          <h2>Made by one person.</h2>
-          <p>BoseBuddy is free and open source. If it saves you a trip to the phone app, you can buy me a coffee — completely optional.</p>
-        </div>
-        <a class="btn btn-coffee" href="https://buymeacoffee.com/buddiapps" target="_blank" rel="noopener" data-support>☕ Buy me a coffee</a>
       </div>
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="wrap footer-inner">
-      <div class="footer-brand">
-        <img src="icon.png" alt="" width="22" height="22">
-        <span>BoseBuddy</span>
-        <span class="footer-dot">·</span>
-        <span class="muted">MIT licensed</span>
-      </div>
-      <div class="footer-links">
-        <a href="https://github.com/anmolsdua/BoseBuddy" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/anmolsdua/BoseBuddy/releases/latest" target="_blank" rel="noopener">Releases</a>
-        <a href="https://buymeacoffee.com/buddiapps" target="_blank" rel="noopener" data-support>Support</a>
-      </div>
-    </div>
-    <div class="wrap footer-fine">
-      Not affiliated with Bose. Bose and QuietComfort are trademarks of Bose Corporation.
+  <footer>
+    <div class="wrap">
+      <p><strong>Not affiliated with Bose.</strong> bosectl is an independent, community-made project. It is not made, endorsed, sponsored or supported by Bose Corporation, and has no connection to it. Bose, QuietComfort and related product names are trademarks of Bose Corporation. They are used here only to say which headphones the app works with. bosectl contains no Bose software, firmware, logos or artwork.</p>
+      <p>MIT licensed · <a href="https://github.com/krishbinpaudel/bosectl-mac">Source on GitHub</a> · No networking, accounts or analytics.</p>
     </div>
   </footer>
-
-  <dialog id="downloadDialog" aria-labelledby="downloadTitle">
-    <div class="dialog-card">
-      <button class="dialog-close" type="button" data-close aria-label="Close">×</button>
-      <img class="dialog-icon" src="icon.png" alt="" width="56" height="56">
-      <h2 id="downloadTitle">Download BoseBuddy</h2>
-      <p class="dialog-sub">Free and open source. If it’s useful, you can support development — or choose <strong>$0</strong> and just download.</p>
-
-      <div class="amounts" role="group" aria-label="Optional donation amount">
-        <button class="chip is-active" type="button" data-amount="0">$0</button>
-        <button class="chip" type="button" data-amount="3">$3</button>
-        <button class="chip" type="button" data-amount="5">$5</button>
-        <button class="chip" type="button" data-amount="10">$10</button>
-        <label class="chip chip-custom">
-          <span>$</span>
-          <input id="customAmount" type="number" min="0" step="1" inputmode="numeric" placeholder="Other" aria-label="Custom amount">
-        </label>
-      </div>
-
-      <button class="btn btn-block" type="button" id="confirmDownload">Download free</button>
-      <p class="dialog-fine">DMG · macOS 14+ · <span id="dialogVersion">v1.1.4</span> · <a href="https://github.com/anmolsdua/BoseBuddy/releases/latest" target="_blank" rel="noopener">all releases</a></p>
-      <a class="coffee-link" id="dialogDonate" href="https://buymeacoffee.com/buddiapps" target="_blank" rel="noopener" data-support>Prefer to donate separately? Buy me a coffee ☕</a>
-    </div>
-  </dialog>
-
-  <script src="site.js"></script>
 </body>
 </html>
