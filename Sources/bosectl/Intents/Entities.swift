@@ -1,5 +1,5 @@
 import AppIntents
-import BoseBuddyCore
+import BosectlCore
 import BoseKit
 
 /// One of the headphones' noise-control modes, as read from the device.

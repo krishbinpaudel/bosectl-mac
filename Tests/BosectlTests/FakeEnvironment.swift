@@ -3,7 +3,7 @@ import BoseKit
 import BoseSystem
 import BoseTransport
 import Synchronization
-@testable import BoseBuddyCore
+@testable import BosectlCore
 
 /// Scriptable stand-in for Bluetooth discovery, CoreAudio and channel opening.
 final class FakeEnvironment: HeadphoneEnvironment {

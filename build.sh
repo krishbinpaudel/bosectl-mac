@@ -1,19 +1,19 @@
 #!/bin/bash
-# Builds dist/BoseBuddy.app: an Apple silicon (arm64), ad-hoc signed bundle,
+# Builds dist/bosectl.app: an Apple silicon (arm64), ad-hoc signed bundle,
 # including the App Intents metadata that makes its Spotlight / Siri /
 # Shortcuts actions discoverable.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP="dist/BoseBuddy.app"
-BIN="$APP/Contents/MacOS/BoseBuddy"
+APP="dist/bosectl.app"
+BIN="$APP/Contents/MacOS/bosectl"
 TRIPLE="arm64-apple-macos26.0"
 BUILD=(-c release --arch arm64)
 
 echo "Compiling (arm64)..."
 # Const values are what the App Intents metadata processor reads.
-swift build "${BUILD[@]}" --product BoseBuddy -Xswiftc -emit-const-values
-PRODUCT="$(swift build "${BUILD[@]}" --show-bin-path)/BoseBuddy"
+swift build "${BUILD[@]}" --product bosectl -Xswiftc -emit-const-values
+PRODUCT="$(swift build "${BUILD[@]}" --show-bin-path)/bosectl"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -29,19 +29,19 @@ done
 echo "Extracting App Intents metadata..."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-find "$PWD/Sources/BoseBuddy" -name '*.swift' | sort > "$WORK/sources.list"
+find "$PWD/Sources/bosectl" -name '*.swift' | sort > "$WORK/sources.list"
 # Release builds compile each module whole, producing one const-values file.
-find "$PWD/.build" -path '*/BoseBuddy.build/Release/*' -name 'BoseBuddy-primary.swiftconstvalues' \
+find "$PWD/.build" -path '*/bosectl.build/Release/*' -name 'bosectl-primary.swiftconstvalues' \
   > "$WORK/constvalues.list"
 if [ ! -s "$WORK/constvalues.list" ]; then
-  echo "error: no .swiftconstvalues produced for the BoseBuddy module" >&2
+  echo "error: no .swiftconstvalues produced for the bosectl module" >&2
   exit 1
 fi
 TOOLCHAIN="$(cd "$(dirname "$(xcrun --find swiftc)")/../.." && pwd)"
 xcrun appintentsmetadataprocessor \
   --output "$APP/Contents/Resources" \
   --toolchain-dir "$TOOLCHAIN" \
-  --module-name BoseBuddy \
+  --module-name bosectl \
   --sdk-root "$(xcrun --show-sdk-path)" \
   --xcode-version "$(xcodebuild -version | awk '/Build version/ {print $3}')" \
   --platform-family macOS \
@@ -57,8 +57,8 @@ strip -x "$BIN"
 
 # A stable designated requirement keeps the Bluetooth TCC grant across
 # rebuilds instead of tying it to the ad-hoc cdhash.
-codesign --force --sign - --identifier com.bosebuddy.app \
-  --requirements '=designated => identifier "com.bosebuddy.app"' \
+codesign --force --sign - --identifier io.github.krishbinpaudel.bosectl \
+  --requirements '=designated => identifier "io.github.krishbinpaudel.bosectl"' \
   "$APP"
 
 echo "Built $APP"

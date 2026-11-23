@@ -26,7 +26,7 @@ final class IOBluetoothThread: @unchecked Sendable {
             ready.signal()
             CFRunLoopRun()
         }
-        thread.name = "com.bosebuddy.iobluetooth"
+        thread.name = "io.github.krishbinpaudel.bosectl.iobluetooth"
         thread.qualityOfService = .userInitiated
         thread.start()
         ready.wait()

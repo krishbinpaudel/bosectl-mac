@@ -131,7 +131,7 @@ struct CommandTip: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            Text("Try \(Text("“Set Bose ANC off”").fontWeight(.medium).foregroundStyle(.primary)) in Spotlight or Siri.")
+            Text("Try \(Text("“bosectl ANC off”").fontWeight(.medium).foregroundStyle(.primary)) in Spotlight or Siri.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -13,6 +13,25 @@ public final class Preferences {
         static let showCommandTip = "showCommandTip"
         static let preferredHeadphones = "preferredHeadphones"
         static let showDisconnectedDevices = "showDisconnectedDevices"
+        static let importedLegacySettings = "importedBoseBuddySettings"
+
+        static let all = [showBatteryInMenuBar, confirmBeforeSwitch, hasCompletedOnboarding, showUnnamedDevices,
+                          showCommandTip, preferredHeadphones, showDisconnectedDevices]
+    }
+
+    /// BoseBuddy's bundle ID: bosectl is a fork, and its settings domain.
+    public static let legacyDomain = "com.bosebuddy.app"
+
+    /// Copies settings from a BoseBuddy install the first time bosectl runs,
+    /// so switching over doesn't mean running setup again. Values already
+    /// set in bosectl win; runs once.
+    public static func importLegacySettings(from legacy: UserDefaults?, into defaults: UserDefaults) {
+        guard !defaults.bool(forKey: Key.importedLegacySettings) else { return }
+        defaults.set(true, forKey: Key.importedLegacySettings)
+        guard let legacy else { return }
+        for key in Key.all where defaults.object(forKey: key) == nil {
+            if let value = legacy.object(forKey: key) { defaults.set(value, forKey: key) }
+        }
     }
 
     @ObservationIgnored private let defaults: UserDefaults

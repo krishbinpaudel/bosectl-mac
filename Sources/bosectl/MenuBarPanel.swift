@@ -1,7 +1,7 @@
 import AppKit
 
 /// The menu bar panel's window. Non-activating, like Control Center's: it can
-/// take keyboard focus (for renaming) without making BoseBuddy the active app.
+/// take keyboard focus (for renaming) without making bosectl the active app.
 /// That keeps the app you were using in front, and means the first click in
 /// the panel acts right away instead of being spent switching apps — which,
 /// with a popover, closed a menu the instant it opened.

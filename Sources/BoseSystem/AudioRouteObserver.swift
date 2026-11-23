@@ -19,7 +19,7 @@ public final class AudioRouteObserver: Sendable {
 
     private typealias Listener = @Sendable (UInt32, UnsafePointer<AudioObjectPropertyAddress>) -> Void
 
-    private let queue = DispatchQueue(label: "com.bosebuddy.audio-route")
+    private let queue = DispatchQueue(label: "io.github.krishbinpaudel.bosectl.audio-route")
     private let fanout = Fanout()
     private let listener: Listener
 

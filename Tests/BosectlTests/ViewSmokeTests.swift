@@ -4,11 +4,11 @@ import BoseSystem
 import Foundation
 import SwiftUI
 import Testing
-@testable import BoseBuddyCore
+@testable import BosectlCore
 
 @Suite @MainActor struct ViewSmokeTests {
     private func previewModel() async -> AppModel {
-        let defaults = UserDefaults(suiteName: "BoseBuddyTests.\(UUID().uuidString)")!
+        let defaults = UserDefaults(suiteName: "BosectlTests.\(UUID().uuidString)")!
         let model = AppModel.preview(preferences: Preferences(defaults: defaults))
         model.coordinator.start()
         _ = await eventually { model.snapshot?.phase == .ready }
@@ -24,7 +24,7 @@ import Testing
     }
 
     @Test func popoverRendersDisconnected() throws {
-        let defaults = UserDefaults(suiteName: "BoseBuddyTests.\(UUID().uuidString)")!
+        let defaults = UserDefaults(suiteName: "BosectlTests.\(UUID().uuidString)")!
         let model = AppModel.preview(preferences: Preferences(defaults: defaults))
         let renderer = ImageRenderer(content: PopoverView(model: model, actions: .init()))
         #expect(try #require(renderer.nsImage).size.width == PopoverView.width)

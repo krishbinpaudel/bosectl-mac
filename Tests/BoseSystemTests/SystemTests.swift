@@ -5,7 +5,7 @@ import Testing
 @testable import BoseSystem
 
 private func scratchDefaults() -> UserDefaults {
-    let suite = "BoseBuddyTests.\(UUID().uuidString)"
+    let suite = "BosectlTests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     defaults.removePersistentDomain(forName: suite)
     return defaults
@@ -13,8 +13,8 @@ private func scratchDefaults() -> UserDefaults {
 
 private func scratchURL() -> URL {
     FileManager.default.temporaryDirectory
-        .appendingPathComponent("BoseBuddyTests-\(UUID().uuidString)")
-        .appendingPathComponent("BoseBuddy.log")
+        .appendingPathComponent("BosectlTests-\(UUID().uuidString)")
+        .appendingPathComponent("bosectl.log")
 }
 
 @Suite @MainActor struct PreferencesTests {
@@ -54,6 +54,28 @@ private func scratchURL() -> URL {
         let reloaded = Preferences(defaults: defaults)
         #expect(reloaded.showBatteryInMenuBar == false)
         #expect(reloaded.confirmBeforeSwitch == true)
+    }
+}
+
+extension PreferencesTests {
+    @Test func importsBoseBuddySettingsOnce() {
+        let legacy = scratchDefaults()
+        legacy.set(true, forKey: "hasCompletedOnboarding")
+        legacy.set(false, forKey: "showBatteryInMenuBar")
+        legacy.set("68:F2:1F:D7:03:D0", forKey: "preferredHeadphones")
+        let current = scratchDefaults()
+        current.set(true, forKey: "showBatteryInMenuBar")   // already chosen in bosectl: kept
+
+        Preferences.importLegacySettings(from: legacy, into: current)
+        let prefs = Preferences(defaults: current)
+        #expect(prefs.hasCompletedOnboarding == true)
+        #expect(prefs.showBatteryInMenuBar == true)
+        #expect(prefs.preferredHeadphones == "68:F2:1F:D7:03:D0")
+
+        // Later changes in BoseBuddy don't leak in again.
+        legacy.set(true, forKey: "confirmBeforeSwitch")
+        Preferences.importLegacySettings(from: legacy, into: current)
+        #expect(Preferences(defaults: current).confirmBeforeSwitch == false)
     }
 }
 

@@ -1,5 +1,5 @@
 import AppKit
-import BoseBuddyCore
+import BosectlCore
 import BoseKit
 import Observation
 import SwiftUI
@@ -26,11 +26,10 @@ final class StatusItemController: NSObject {
         super.init()
 
         if let button = item.button {
-            button.image = Self.menuIcon()
-            button.imagePosition = .imageLeading
+            button.imagePosition = .imageOnly
             button.target = self
             button.action = #selector(statusItemClicked)
-            button.toolTip = "BoseBuddy"
+            button.toolTip = "bosectl"
         }
 
         // Height changes apply at once, like a popover's: animating the
@@ -111,7 +110,7 @@ final class StatusItemController: NSObject {
         }) {
             monitors.append(global)
         }
-        // Clicks in BoseBuddy's own windows, and Escape. Local monitors run on
+        // Clicks in bosectl's own windows, and Escape. Local monitors run on
         // the main thread before the event is dispatched.
         if let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown], handler: {
             [weak self] event in
@@ -139,7 +138,7 @@ final class StatusItemController: NSObject {
         handle(classify(event.window))
     }
 
-    /// Where a click inside BoseBuddy landed.
+    /// Where a click inside bosectl landed.
     private func classify(_ window: NSWindow?) -> PanelDismissal.Event {
         guard let window else { return .otherWindow }
         // The status item's own window: its action handles the click.
@@ -173,41 +172,13 @@ final class StatusItemController: NSObject {
 
     private func render() {
         guard let button = item.button else { return }
-        let status = MenuBarStatus(attached: model.coordinator.session != nil,
+        let session = model.coordinator.session
+        let status = MenuBarStatus(attached: session != nil,
+                                   identity: model.snapshot?.identity,
                                    battery: model.snapshot?[Battery.self],
                                    showBattery: model.preferences.showBatteryInMenuBar)
         button.appearsDisabled = status.dimmed
-        button.attributedTitle = Self.title(for: status)
+        button.image = MenuBarIcon.image(for: status, height: NSStatusBar.system.thickness)
         button.setAccessibilityLabel(status.accessibilityLabel)
-    }
-
-    /// Battery text in the menu bar font, red when low, with a bolt when charging.
-    /// Plain text is left uncoloured so macOS tints it for light and dark menu bars.
-    private static func title(for status: MenuBarStatus) -> NSAttributedString {
-        guard let text = status.batteryText else { return NSAttributedString(string: "") }
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize - 1, weight: .medium)
-        var attributes: [NSAttributedString.Key: Any] = [.font: font, .baselineOffset: 0.5]
-        if status.isLow { attributes[.foregroundColor] = NSColor.systemRed }
-        let title = NSMutableAttributedString(string: " " + text, attributes: attributes)
-        if status.charging,
-           let bolt = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: "charging")?
-               .withSymbolConfiguration(.init(pointSize: font.pointSize - 3, weight: .bold)) {
-            bolt.isTemplate = true
-            let attachment = NSTextAttachment()
-            attachment.image = bolt
-            title.append(NSAttributedString(string: "\u{2009}"))
-            title.append(NSAttributedString(attachment: attachment))
-        }
-        return title
-    }
-
-    /// The SF Symbol headphones at menu bar size, as a template so macOS tints
-    /// it like the system's own items.
-    private static func menuIcon() -> NSImage? {
-        let configuration = NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize + 1, weight: .medium)
-        let image = NSImage(systemSymbolName: "headphones", accessibilityDescription: "BoseBuddy")?
-            .withSymbolConfiguration(configuration)
-        image?.isTemplate = true
-        return image
     }
 }

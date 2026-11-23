@@ -297,7 +297,7 @@ public final class AppModel {
     // MARK: - Diagnostics
 
     public func copyDiagnostics() -> String {
-        var lines = ["BoseBuddy diagnostics"]
+        var lines = ["bosectl diagnostics"]
         if let headphones = coordinator.headphones {
             lines.append("headphones: \(headphones.name) [\(headphones.address)]")
         }

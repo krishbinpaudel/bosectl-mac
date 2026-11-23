@@ -91,7 +91,7 @@ public enum UserMessage: Equatable, Sendable {
         case .openFailed(.noControlChannel): return .channelOpenFailed
         case .unsupported: return .featureUnavailable
         case .writeFailed(let status): return .generic("Bluetooth write failed (status \(status)).")
-        case .malformed: return .generic("The headphones sent data BoseBuddy couldn't read.")
+        case .malformed: return .generic("The headphones sent data bosectl couldn't read.")
         }
     }
 

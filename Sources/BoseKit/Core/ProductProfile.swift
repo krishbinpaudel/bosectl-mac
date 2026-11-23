@@ -29,6 +29,9 @@ public struct ProductProfile: Sendable {
 
     public var identity: ProductIdentity?
     public var displayName: String
+    /// A few letters for the menu bar, beside the headphones icon ("QC2").
+    /// Nil for products bosectl doesn't know by name.
+    public var shortName: String?
     /// RFCOMM channels to try after the advertised Serial Port channel.
     public var preferredChannels: [UInt8]
     /// Capabilities assumed for this product when discovery is unavailable.
@@ -41,12 +44,13 @@ public struct ProductProfile: Sendable {
     public var chargingAddress: FunctionAddress
     public var quirks: Set<Quirk>
 
-    public init(identity: ProductIdentity?, displayName: String, preferredChannels: [UInt8],
+    public init(identity: ProductIdentity?, displayName: String, shortName: String? = nil, preferredChannels: [UInt8],
                 seedCapabilities: Set<FunctionAddress>, eqBandNames: [Int: String],
                 defaultModeNames: [Int: String], modeRecordLayout: ModeRecordLayout? = .legacy,
                 chargingAddress: FunctionAddress = FunctionAddress(2, 3), quirks: Set<Quirk>) {
         self.identity = identity
         self.displayName = displayName
+        self.shortName = shortName
         self.preferredChannels = preferredChannels
         self.seedCapabilities = seedCapabilities
         self.eqBandNames = eqBandNames
@@ -84,6 +88,7 @@ public enum ProductProfiles {
     public static let qcHeadphones2023 = ProductProfile(
         identity: ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x4075),
         displayName: "Bose QC Headphones",
+        shortName: "QC",
         preferredChannels: [8, 2, 9],
         seedCapabilities: [
             .init(0, 5),                                // firmware version
@@ -106,6 +111,7 @@ public enum ProductProfiles {
     public static let qc2Headphones = ProductProfile(
         identity: ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x4083),
         displayName: "Bose QC 2 Headphones",
+        shortName: "QC2",
         preferredChannels: [2, 8, 9],
         seedCapabilities: [
             .init(0, 5),                                // firmware version

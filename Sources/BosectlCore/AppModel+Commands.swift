@@ -13,7 +13,7 @@ public enum CommandError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .notConnected:
-            "BoseBuddy isn't connected to your headphones. Connect them to this Mac first."
+            "bosectl isn't connected to your headphones. Connect them to this Mac first."
         case .unavailable(let feature):
             "Your headphones don't support \(feature)."
         case .unknownMode(let phrase, let available):

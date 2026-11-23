@@ -1,7 +1,7 @@
 import BMAP
 import BoseKit
 import Testing
-@testable import BoseBuddyCore
+@testable import BosectlCore
 
 @Suite struct CommandResolverTests {
     // As read from a 0x4083.

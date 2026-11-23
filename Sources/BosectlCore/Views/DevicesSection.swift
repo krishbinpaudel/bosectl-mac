@@ -97,7 +97,7 @@ struct MultipointToggle: View {
             Toggle("Multipoint", isOn: Binding(get: { enabled }, set: { value in Task { await model.setMultipoint(value) } }))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .disabled(model.pending.contains(.multipoint))
         }
         .help("Stay connected to two devices at once")

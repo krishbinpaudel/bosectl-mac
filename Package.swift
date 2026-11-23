@@ -1,8 +1,8 @@
 // swift-tools-version: 6.2
 //
-// BoseBuddy is layered; dependencies point strictly downward:
+// bosectl is layered; dependencies point strictly downward:
 //
-//   BoseBuddy (exe) ─▶ BoseBuddyCore ─▶ BoseKit ─▶ BoseTransport ─▶ BMAP
+//   bosectl (exe) ─▶ BosectlCore ─▶ BoseKit ─▶ BoseTransport ─▶ BMAP
 //                              └──────▶ BoseSystem ─▶ BoseKit
 //   bose-probe (exe) ─▶ BoseKit, BoseSystem
 //
@@ -11,10 +11,10 @@ import PackageDescription
 let strict: [SwiftSetting] = [.swiftLanguageMode(.v6)]
 
 let package = Package(
-    name: "BoseBuddy",
+    name: "bosectl",
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "BoseBuddy", targets: ["BoseBuddy"]),
+        .executable(name: "bosectl", targets: ["bosectl"]),
         .executable(name: "bose-probe", targets: ["bose-probe"]),
     ],
     targets: [
@@ -46,14 +46,14 @@ let package = Package(
 
         // App logic and SwiftUI views (testable library).
         .target(
-            name: "BoseBuddyCore",
+            name: "BosectlCore",
             dependencies: ["BMAP", "BoseTransport", "BoseKit", "BoseSystem"],
             swiftSettings: strict,
             linkerSettings: [.linkedFramework("CoreBluetooth")]
         ),
 
         // App shell: NSApplication, status item, popover hosting.
-        .executableTarget(name: "BoseBuddy", dependencies: ["BoseBuddyCore"], swiftSettings: strict),
+        .executableTarget(name: "bosectl", dependencies: ["BosectlCore"], swiftSettings: strict),
 
         // Read-only hardware exploration tool.
         .executableTarget(name: "bose-probe", dependencies: ["BMAP", "BoseTransport", "BoseKit", "BoseSystem"], swiftSettings: strict),
@@ -62,6 +62,6 @@ let package = Package(
         .testTarget(name: "BoseTransportTests", dependencies: ["BMAP", "BoseTransport"], swiftSettings: strict),
         .testTarget(name: "BoseKitTests", dependencies: ["BMAP", "BoseTransport", "BoseKit"], swiftSettings: strict),
         .testTarget(name: "BoseSystemTests", dependencies: ["BMAP", "BoseKit", "BoseSystem"], swiftSettings: strict),
-        .testTarget(name: "BoseBuddyTests", dependencies: ["BMAP", "BoseTransport", "BoseKit", "BoseSystem", "BoseBuddyCore"], swiftSettings: strict),
+        .testTarget(name: "BosectlTests", dependencies: ["BMAP", "BoseTransport", "BoseKit", "BoseSystem", "BosectlCore"], swiftSettings: strict),
     ]
 )

@@ -49,7 +49,7 @@ struct SettingsMenu: View {
                 Button("Power Off Headphones…") { confirmPowerOff = true }
             }
             Divider()
-            Button("Quit BoseBuddy") { actions.quit() }
+            Button("Quit bosectl") { actions.quit() }
         } label: {
             Image(systemName: "gearshape")
                 .font(.system(size: 14, weight: .regular))

@@ -20,11 +20,11 @@ public enum PanelDismissal {
         case panel
         /// A click in a window that belongs to the panel, e.g. its alert.
         case panelAttachment
-        /// A click in another BoseBuddy window (setup guide).
+        /// A click in another bosectl window (setup guide).
         case otherWindow
         /// A click in another app, the desktop, or another menu bar item.
         case otherApp
-        /// BoseBuddy stopped being the active app (Command-Tab, Mission Control).
+        /// bosectl stopped being the active app (Command-Tab, Mission Control).
         case appDeactivated
         /// Escape pressed while the panel is key.
         case escapeKey

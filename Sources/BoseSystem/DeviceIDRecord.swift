@@ -2,7 +2,7 @@ import BoseKit
 import IOBluetooth
 
 /// Reads the Bluetooth Device ID (PnP Information) SDP record, which carries
-/// the vendor and product IDs. This is how BoseBuddy recognises Bose products
+/// the vendor and product IDs. This is how bosectl recognises Bose products
 /// and picks a product profile, rather than guessing from device names.
 enum DeviceIDRecord {
     static let serviceClass: UInt16 = 0x1200

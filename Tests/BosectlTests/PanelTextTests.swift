@@ -1,7 +1,7 @@
 import BMAP
 import BoseKit
 import Testing
-@testable import BoseBuddyCore
+@testable import BosectlCore
 
 @Suite struct PanelTextTests {
     let mac = Peer(address: BluetoothAddress(string: "AC:07:75:1A:17:85")!, name: "annapurna", connected: true, isLocal: true, isBoseProduct: false)

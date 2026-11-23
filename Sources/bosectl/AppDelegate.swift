@@ -1,6 +1,6 @@
 import AppIntents
 import AppKit
-import BoseBuddyCore
+import BosectlCore
 import BoseKit
 import BoseSystem
 import SwiftUI
@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         Log.enableFileLogging()
+        Preferences.importLegacySettings(from: UserDefaults(suiteName: Preferences.legacyDomain), into: .standard)
         let preferences = Preferences()
         let environment = LiveHeadphoneEnvironment()
         let coordinator = ConnectionCoordinator(environment: environment, preferences: preferences)
@@ -33,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openBluetoothSettings: { Self.openBluetoothSettings() },
             quit: { NSApp.terminate(nil) }
         ))
-        Log.record("BoseBuddy \(Bundle.main.shortVersion) launched")
+        Log.record("bosectl \(Bundle.main.shortVersion) launched")
 
         if preferences.hasCompletedOnboarding {
             coordinator.start()
@@ -56,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: OnboardingView.size),
                               styleMask: [.titled, .closable, .fullSizeContentView],
                               backing: .buffered, defer: false)
-        window.title = "Welcome to BoseBuddy"
+        window.title = "Welcome to bosectl"
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
@@ -125,7 +126,7 @@ extension AppDelegate {
         var last: Vocabulary?
         for await vocabulary in changes where vocabulary != last {
             last = vocabulary
-            BoseBuddyShortcuts.updateAppShortcutParameters()
+            BosectlShortcuts.updateAppShortcutParameters()
         }
     }
 

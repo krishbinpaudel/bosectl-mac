@@ -4,12 +4,12 @@ import os
 import Synchronization
 
 /// Logging: unified logging for everything, plus a capped plain-text file
-/// (`~/Library/Logs/BoseBuddy.log`) that users can attach to bug reports.
+/// (`~/Library/Logs/bosectl.log`) that users can attach to bug reports.
 ///
 /// Lower layers take a `Logger` and stay free of file I/O; the app records
 /// user-relevant events through `Log.record`, which writes both.
 public enum Log {
-    public static let subsystem = "com.bosebuddy.app"
+    public static let subsystem = "io.github.krishbinpaudel.bosectl"
 
     public static let transport = Logger(subsystem: subsystem, category: "transport")
     public static let session = Logger(subsystem: subsystem, category: "session")
@@ -28,7 +28,7 @@ public enum Log {
 
     public static let file = FileLogSink(
         url: FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Logs/BoseBuddy.log")
+            .appendingPathComponent("Library/Logs/bosectl.log")
     )
 
     /// Logs to unified logging and appends to the shareable file.

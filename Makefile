@@ -4,7 +4,7 @@ build:
 	./build.sh
 
 run: build
-	open dist/BoseBuddy.app
+	open dist/bosectl.app
 
 # Unit tests; no hardware needed.
 test:
@@ -16,10 +16,10 @@ probe:
 
 install: build
 	@# A running copy would otherwise keep the old binary alive; open just re-activates it.
-	-osascript -e 'quit app "BoseBuddy"' 2>/dev/null; sleep 1
-	rm -rf /Applications/BoseBuddy.app
-	cp -R dist/BoseBuddy.app /Applications/BoseBuddy.app
-	open /Applications/BoseBuddy.app
+	-osascript -e 'quit app "bosectl"' 2>/dev/null; sleep 1
+	rm -rf /Applications/bosectl.app
+	cp -R dist/bosectl.app /Applications/bosectl.app
+	open /Applications/bosectl.app
 
 package:
 	./package.sh

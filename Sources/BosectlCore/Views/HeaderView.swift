@@ -96,7 +96,7 @@ struct HeadphonesTitle: View {
             .fixedSize(horizontal: false, vertical: true)
             .help("Choose headphones")
             .accessibilityLabel("Headphones: \(name)")
-            .accessibilityHint("Choose which headphones BoseBuddy controls")
+            .accessibilityHint("Choose which headphones bosectl controls")
         } else {
             label
         }

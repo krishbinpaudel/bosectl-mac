@@ -55,7 +55,7 @@ public struct OnboardingView: View {
                 .frame(width: 40, height: 40)
                 .glassEffect(.regular, in: .rect(cornerRadius: 11))
             VStack(alignment: .leading, spacing: 1) {
-                Text("BoseBuddy").font(.headline)
+                Text("bosectl").font(.headline)
                 Text("Setup").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -103,7 +103,7 @@ public struct OnboardingView: View {
                 feature("point.3.connected.trianglepath.dotted", "Switch audio devices",
                         "Connect, disconnect, or switch between the devices paired to your headphones.")
                 feature("wave.3.right", "Works with your Mac",
-                        "Uses the Mac’s normal Bluetooth connection, so the headphones never need re-pairing in BoseBuddy.")
+                        "Uses the Mac’s normal Bluetooth connection, so the headphones never need re-pairing in bosectl.")
                 feature("battery.75percent", "Battery, modes, EQ",
                         "See battery and active audio, switch noise-control modes, adjust EQ, and more.")
             }
@@ -120,7 +120,7 @@ public struct OnboardingView: View {
     private var permissionStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             title("Allow Bluetooth.")
-            body("BoseBuddy talks to your headphones directly over Bluetooth. macOS needs your permission the first time.")
+            body("bosectl talks to your headphones directly over Bluetooth. macOS needs your permission the first time.")
             HStack(spacing: 9) {
                 Image(systemName: permission.symbol).foregroundStyle(permission.tint)
                 Text(permission.text)
@@ -129,7 +129,7 @@ public struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .glassCard()
-            Footnote("If you don’t see the prompt, open System Settings → Privacy & Security → Bluetooth and switch BoseBuddy on.")
+            Footnote("If you don’t see the prompt, open System Settings → Privacy & Security → Bluetooth and switch bosectl on.")
             Spacer()
             primary("Continue") { withAnimation { step = 2 } }
         }
@@ -141,19 +141,19 @@ public struct OnboardingView: View {
             ("checkmark.circle.fill", .green, "Bluetooth access is granted.")
         case .denied:
             ("exclamationmark.triangle.fill", .orange,
-             "Bluetooth access is off. Enable BoseBuddy in System Settings → Privacy & Security → Bluetooth.")
+             "Bluetooth access is off. Enable bosectl in System Settings → Privacy & Security → Bluetooth.")
         case .restricted:
             ("lock.fill", .orange, "Bluetooth is restricted on this Mac.")
         default:
             ("hand.raised.fill", .accentColor,
-             "You’ll see a macOS prompt when BoseBuddy first connects to the headphones. Choose Allow.")
+             "You’ll see a macOS prompt when bosectl first connects to the headphones. Choose Allow.")
         }
     }
 
     private var connectStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             title("Connect this Mac.")
-            body("BoseBuddy uses the Mac’s Bluetooth connection. Connect the headphones from the side button or the Bose app on your phone.")
+            body("bosectl uses the Mac’s Bluetooth connection. Connect the headphones from the side button or the Bose app on your phone.")
             VStack(alignment: .leading, spacing: 10) {
                 numbered(1, "Press the Bluetooth button on the headphones to switch the connection to this Mac.")
                 numbered(2, "Or open the Bose app on your iPhone, iPad, or Android device and select this Mac.")
@@ -182,14 +182,14 @@ public struct OnboardingView: View {
                         .disabled(connecting)
                 }
             }
-            Footnote("You can do this later — BoseBuddy will show the same steps in its menu.")
+            Footnote("You can do this later — bosectl will show the same steps in its menu.")
         }
     }
 
     private var readyStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             title("You’re all set.")
-            body("BoseBuddy lives in the menu bar. Click the Bose logo any time to switch devices, change modes, or connect this Mac’s audio.")
+            body("bosectl lives in the menu bar. Click the headphones icon any time to switch devices, change modes, or connect this Mac’s audio.")
             HStack(spacing: 10) {
                 Image(systemName: "headphones")
                     .font(.system(size: 16, weight: .medium))

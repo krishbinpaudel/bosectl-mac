@@ -5,11 +5,11 @@ import BoseTransport
 import Foundation
 import Synchronization
 import Testing
-@testable import BoseBuddyCore
+@testable import BosectlCore
 
 @MainActor
 private func makeApp(_ env: FakeEnvironment, confirmBeforeSwitch: Bool = false) -> (AppModel, ConnectionCoordinator) {
-    let suite = "BoseBuddyTests.\(UUID().uuidString)"
+    let suite = "BosectlTests.\(UUID().uuidString)"
     let preferences = Preferences(defaults: UserDefaults(suiteName: suite)!)
     preferences.confirmBeforeSwitch = confirmBeforeSwitch
     let coordinator = ConnectionCoordinator(environment: env)
@@ -103,7 +103,7 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
     let second = BluetoothAddress(string: "AC:BF:71:00:00:02")!
 
     private func preferences() -> Preferences {
-        Preferences(defaults: UserDefaults(suiteName: "BoseBuddyTests.\(UUID().uuidString)")!)
+        Preferences(defaults: UserDefaults(suiteName: "BosectlTests.\(UUID().uuidString)")!)
     }
 
     @Test func listsEveryPairedHeadphones() async {

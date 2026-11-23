@@ -1,7 +1,7 @@
 import AppIntents
-import BoseBuddyCore
+import BosectlCore
 
-// Actions BoseBuddy offers to Spotlight, Siri and Shortcuts. Each is a thin
+// Actions bosectl offers to Spotlight, Siri and Shortcuts. Each is a thin
 // wrapper over AppModel's command API, which resolves words against the live
 // device and reports failures as CommandError (shown to the user verbatim).
 // They run inside the menu bar app, which is always running.
@@ -167,7 +167,7 @@ struct GetBatteryIntent: AppIntent {
 
 /// Phrases for Siri and Spotlight. "Bose" works as the app name too (see
 /// INAlternativeAppNames in Info.plist), so "Set Bose ANC off" resolves.
-struct BoseBuddyShortcuts: AppShortcutsProvider {
+struct BosectlShortcuts: AppShortcutsProvider {
     static var shortcutTileColor: ShortcutTileColor { .navy }
 
     static var appShortcuts: [AppShortcut] {

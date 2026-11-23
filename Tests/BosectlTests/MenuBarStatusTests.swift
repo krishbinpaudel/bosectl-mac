@@ -1,36 +1,54 @@
 import BoseKit
 import CoreGraphics
 import Testing
-@testable import BoseBuddyCore
+@testable import BosectlCore
 
 @Suite struct MenuBarStatusTests {
-    @Test func connectedShowsBatteryText() {
-        let status = MenuBarStatus(attached: true, battery: .init(percent: 62, charging: false), showBattery: true)
+    let qc2 = ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x4083)
+
+    @Test func connectedShowsModelAndBatteryLevel() {
+        let status = MenuBarStatus(attached: true, identity: qc2, battery: .init(percent: 62, charging: false), showBattery: true)
         #expect(status.symbolName == "headphones")
-        #expect(status.batteryText == "62%")
+        #expect(status.model == "QC2")
+        #expect(status.batteryLevel == 0.62)
+        #expect(status.batteryTint == .plain)
         #expect(status.dimmed == false)
-        #expect(status.isLow == false)
-        #expect(status.accessibilityLabel == "BoseBuddy, connected, battery 62 percent")
+        #expect(status.accessibilityLabel == "bosectl, QC2 connected, battery 62 percent")
     }
 
-    @Test func lowAndChargingStates() {
-        #expect(MenuBarStatus(attached: true, battery: .init(percent: 8, charging: false), showBattery: true).isLow)
-        let charging = MenuBarStatus(attached: true, battery: .init(percent: 8, charging: true), showBattery: true)
-        #expect(charging.isLow == false)
-        #expect(charging.charging)
-        #expect(charging.accessibilityLabel == "BoseBuddy, connected, battery 8 percent, charging")
+    @Test func unknownProductShowsNoModel() {
+        let other = ProductIdentity(vendorID: ProductIdentity.boseVendorID, productID: 0x1234)
+        #expect(MenuBarStatus(attached: true, identity: other, battery: nil, showBattery: true).model == nil)
+        #expect(MenuBarStatus(attached: true, identity: nil, battery: nil, showBattery: true).model == nil)
+    }
+
+    @Test func colourOnlyWhenLowOrCharging() {
+        let low = MenuBarStatus(attached: true, identity: qc2, battery: .init(percent: 8, charging: false), showBattery: true)
+        #expect(low.batteryTint == .low)
+        let charging = MenuBarStatus(attached: true, identity: qc2, battery: .init(percent: 8, charging: true), showBattery: true)
+        #expect(charging.batteryTint == .charging)
+        #expect(charging.accessibilityLabel == "bosectl, QC2 connected, battery 8 percent, charging")
+        let fine = MenuBarStatus(attached: true, identity: qc2, battery: .init(percent: 11, charging: false), showBattery: true)
+        #expect(fine.batteryTint == .plain)
+    }
+
+    @Test func levelIsClampedToTheBar() {
+        let status = MenuBarStatus(attached: true, identity: qc2, battery: .init(percent: 140, charging: false), showBattery: true)
+        #expect(status.batteryLevel == 1)
     }
 
     @Test func batteryHiddenByPreference() {
-        let status = MenuBarStatus(attached: true, battery: .init(percent: 62, charging: false), showBattery: false)
-        #expect(status.batteryText == nil)
+        let status = MenuBarStatus(attached: true, identity: qc2, battery: .init(percent: 62, charging: false), showBattery: false)
+        #expect(status.batteryLevel == nil)
+        #expect(status.model == "QC2")
     }
 
-    @Test func disconnectedIsDimmedWithoutBattery() {
-        let status = MenuBarStatus(attached: false, battery: nil, showBattery: true)
+    @Test func disconnectedIsDimmedWithoutModelOrBattery() {
+        let status = MenuBarStatus(attached: false, identity: qc2, battery: .init(percent: 62, charging: false), showBattery: true)
         #expect(status.dimmed)
-        #expect(status.batteryText == nil)
-        #expect(status.accessibilityLabel == "BoseBuddy, not connected")
+        #expect(status.model == nil)
+        #expect(status.batteryLevel == nil)
+        #expect(status.accessibilityLabel == "bosectl, not connected")
     }
 }
 
@@ -60,7 +78,7 @@ import Testing
     }
 }
 
-/// macOS 26 reports a click on BoseBuddy's own menu bar item to the
+/// macOS 26 reports a click on bosectl's own menu bar item to the
 /// other-apps monitor too (log 2026-11-21): mouse-down closed the panel and
 /// the item's mouse-up action reopened it.
 @Suite struct PanelGlobalClickTests {
