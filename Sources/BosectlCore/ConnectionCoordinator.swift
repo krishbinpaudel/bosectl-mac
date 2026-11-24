@@ -33,6 +33,8 @@ public final class ConnectionCoordinator {
 
     /// Called once per new session, before it starts loading.
     @ObservationIgnored public var onSessionStarted: (@MainActor (DeviceSession) async -> Void)?
+    /// Called after every scan of the paired headphones.
+    @ObservationIgnored public var onPairedChanged: (@MainActor ([PairedHeadphones]) -> Void)?
 
     @ObservationIgnored private let environment: any HeadphoneEnvironment
     /// Remembers the user's choice when several headphones are paired. nil in
@@ -67,6 +69,7 @@ public final class ConnectionCoordinator {
     /// Re-reads the paired list (for the headphones picker).
     public func refreshPaired() async {
         paired = await environment.pairedHeadphones()
+        onPairedChanged?(paired)
     }
 
     /// Begins listening for triggers and makes the first automatic attempt.

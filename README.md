@@ -63,7 +63,7 @@ bosectl runs.
   shows those. See [Supported headphones](#supported-headphones).
 - **Rebuilt as layered Swift modules**: protocol, transport, device features,
   macOS integration and UI. Dependencies only point downward, and each
-  module has its own tests (271 unit tests, no hardware needed).
+  module has its own tests (280 unit tests, no hardware needed).
 - **Event-driven Bluetooth.** A dedicated thread sleeps until Bluetooth has
   data. No busy-wait loop, no polling watchdog, no fixed sleeps. Every
   command is confirmed by the headphones' reply.
@@ -128,6 +128,26 @@ connection at a time. Your settings come across automatically.
   setup guide.
 - **Spotlight / Siri / Shortcuts**: search "ANC", "aware", "spatial",
   "battery", "connect" or "multipoint".
+
+### Show the icon only while headphones are connected
+
+With [Hammerspoon](https://www.hammerspoon.org), bosectl can run only while
+your Bose headphones are connected to this Mac, so its icon appears and
+disappears with them:
+
+```sh
+cp extras/hammerspoon/bosectl.lua ~/.hammerspoon/
+echo 'require("bosectl").start()' >> ~/.hammerspoon/init.lua
+```
+
+Then choose **Reload Config** from the Hammerspoon menu. There's nothing to
+configure. bosectl lists the Bose headphones paired with this Mac in
+`~/Library/Application Support/bosectl/headphones.json`, and the script
+recognises any of them by address, so renaming them doesn't matter. It
+reacts when macOS adds or removes an audio device; it doesn't poll. Run
+bosectl once first so the list exists. While bosectl isn't running you
+can't use it to connect the headphones; connect them from Bluetooth settings
+and bosectl starts on its own.
 
 Diagnostics go to `~/Library/Logs/bosectl.log` (capped at 512 KB). Attach it
 to bug reports.

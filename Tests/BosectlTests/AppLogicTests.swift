@@ -32,6 +32,16 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(env.openCount == 0)
     }
 
+    @Test func reportsEachPairedScan() async {
+        let env = FakeEnvironment()
+        let coordinator = ConnectionCoordinator(environment: env)
+        var reported: [[PairedHeadphones]] = []
+        coordinator.onPairedChanged = { reported.append($0) }
+        await coordinator.refreshPaired()
+        #expect(reported == [coordinator.paired])
+        #expect(reported.first?.isEmpty == false)
+    }
+
     @Test func autoAttachesWhenAudioRouteExists() async {
         let env = FakeEnvironment(connected: false, audio: true)
         let coordinator = ConnectionCoordinator(environment: env)

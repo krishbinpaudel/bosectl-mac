@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let preferences = Preferences()
         let environment = LiveHeadphoneEnvironment()
         let coordinator = ConnectionCoordinator(environment: environment, preferences: preferences)
+        // For the Hammerspoon helper in extras/hammerspoon: which headphones are ours.
+        coordinator.onPairedChanged = { HeadphonesList.publish($0) }
         let model = AppModel(preferences: preferences, coordinator: coordinator, environment: environment)
         self.model = model
         // Spotlight / Siri / Shortcuts actions run in this process against this model.
