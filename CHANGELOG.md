@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.0 — 2026-11-30
+
+- **Auto-Off** in the gear menu: Never, 5, 20 or 40 minutes, 1 or 3 hours
+  (Bose QC 2 / 0x4083). The format was worked out against the Bose app.
+- **Calmer menu bar**: the item keeps one shape from launch to connected:
+  the model name shows dimmed straight away, the battery bar keeps its
+  space while the level loads, and changes cross-fade. The name is smaller
+  and the bar thinner, so it takes less room.
+- **No redundant commands**: picking the mode or setting the headphones
+  already have sends nothing.
+- **Show the icon only while connected** with the optional Hammerspoon
+  helper in `extras/hammerspoon`. bosectl lists your paired Bose headphones
+  in `~/Library/Application Support/bosectl/headphones.json`, and the helper
+  starts and quits bosectl as they connect and disconnect.
+
 ## 2.0.0 — 2026-11-22 · bosectl
 
 The first release of **bosectl**, a fork of BoseBuddy 1.1.4 (entries below

@@ -1,38 +1,23 @@
-# bosectl 2.0.0
+# bosectl 2.1.0
 
-The first release of **bosectl**: a fork of
-[BoseBuddy](https://github.com/anmolsdua/BoseBuddy) 1.1.4, rebuilt for
-stability and more headphones. **macOS 26 on Apple silicon.**
+**macOS 26 on Apple silicon.** Upgrading: replace the app in Applications;
+settings are kept.
 
-## Highlights
+## What's new
 
-- **Menu bar at a glance**: the model's short name (`QC2`) with a battery
-  bar beneath that's coloured only when low or charging.
-- **More controls**: noise-cancelling strength, Immersive Audio, the Shortcut
-  button, QC35-style Off / Low / High noise cancelling.
-- **Rename headphones**, and switch between several Bose headphones.
-- **Spotlight, Siri and Shortcuts**: "ANC off", "aware", "battery", "connect iPhone".
-- **A Control Center-style Liquid Glass panel** that doesn't steal focus.
-- **More headphones**: features are discovered from the headphones
-  themselves. See [Supported headphones](https://github.com/krishbinpaudel/bosectl-mac#supported-headphones).
-- **Rebuilt internals**: event-driven Bluetooth, no polling, 271 unit tests.
-
-Moving from BoseBuddy: quit it first. Your settings come across automatically.
+- **Auto-Off** in the gear menu: Never, 5, 20 or 40 minutes, 1 or 3 hours
+  (Bose QC 2 headphones).
+- **Calmer menu bar**: the item no longer jumps while connecting. The model
+  name appears straight away, and the name and battery bar are smaller.
+- **No redundant commands**: choosing what the headphones already have sends nothing.
+- **Optional: show the icon only while your headphones are connected**, with
+  [Hammerspoon](https://www.hammerspoon.org). See
+  [the README](https://github.com/krishbinpaudel/bosectl-mac#show-the-icon-only-while-headphones-are-connected).
 
 ## Install
 
-bosectl is **not notarized**, so Gatekeeper blocks the first launch.
+Download `bosectl-mac-2.1.0.dmg`, drag bosectl to Applications. The app isn't
+notarized: right-click it and choose **Open** the first time, or see
+[INSTALL.md](https://github.com/krishbinpaudel/bosectl-mac/blob/main/INSTALL.md).
 
-1. Download `bosectl-mac-2.0.0.dmg` and drag **bosectl** to **Applications**.
-2. Right-click **bosectl → Open → Open**, or **System Settings → Privacy &
-   Security → Open Anyway**, or run
-   `xattr -dr com.apple.quarantine /Applications/bosectl.app`.
-3. Allow Bluetooth when asked.
-
-Check the download against `SHA256SUMS.txt`.
-
----
-
-bosectl is an independent project, not affiliated with, endorsed by or
-connected to Bose Corporation. Bose and QuietComfort are trademarks of Bose
-Corporation, used only to identify compatible headphones.
+bosectl is an independent project, not affiliated with or endorsed by Bose Corporation.

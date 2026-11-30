@@ -102,7 +102,7 @@ and attach the file to an issue. Adding a model is data, not code; see
 
 Requires **macOS 26 on Apple silicon**.
 
-1. Download **`bosectl-mac-2.0.0.dmg`** from
+1. Download **`bosectl-mac-2.1.0.dmg`** from
    [Releases](https://github.com/krishbinpaudel/bosectl-mac/releases/latest).
 2. Drag **bosectl** to **Applications**.
 3. The first launch is blocked by Gatekeeper because the app isn't
