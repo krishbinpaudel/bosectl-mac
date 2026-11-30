@@ -19,7 +19,25 @@ import Testing
     @Test func modelReplacesTheIconWhenKnown() {
         #expect(MenuBarStatus(attached: true, identity: qc2, battery: nil, showBattery: true).showsSymbol == false)
         #expect(MenuBarStatus(attached: true, identity: nil, battery: nil, showBattery: true).showsSymbol)
-        #expect(MenuBarStatus(attached: false, identity: qc2, battery: nil, showBattery: true).showsSymbol)
+        #expect(MenuBarStatus(attached: false, identity: qc2, battery: nil, showBattery: true).showsSymbol == false)
+    }
+
+    // The item keeps one shape from launch to connected, so the menu bar
+    // doesn't shift: the model is shown (dimmed) before attaching, falling
+    // back to the one remembered from last time, and the battery row's space
+    // is kept while the level isn't known yet.
+    @Test func remembersTheModelBeforeTheHeadphonesAreKnown() {
+        let launching = MenuBarStatus(attached: false, identity: nil, rememberedModel: "QC2", battery: nil, showBattery: true)
+        #expect(launching.model == "QC2")
+        #expect(launching.dimmed)
+        let known = MenuBarStatus(attached: true, identity: qc2, rememberedModel: "QC", battery: nil, showBattery: true)
+        #expect(known.model == "QC2")
+    }
+
+    @Test func batteryRowIsReservedWhileTheLevelIsUnknown() {
+        #expect(MenuBarStatus(attached: false, identity: qc2, battery: nil, showBattery: true).reservesBatteryRow)
+        #expect(MenuBarStatus(attached: true, identity: qc2, battery: nil, showBattery: true).reservesBatteryRow)
+        #expect(MenuBarStatus(attached: true, identity: qc2, battery: nil, showBattery: false).reservesBatteryRow == false)
     }
 
     @Test func unknownProductShowsNoModel() {
@@ -49,10 +67,10 @@ import Testing
         #expect(status.model == "QC2")
     }
 
-    @Test func disconnectedIsDimmedWithoutModelOrBattery() {
+    @Test func disconnectedIsDimmedWithoutBattery() {
         let status = MenuBarStatus(attached: false, identity: qc2, battery: .init(percent: 62, charging: false), showBattery: true)
         #expect(status.dimmed)
-        #expect(status.model == nil)
+        #expect(status.model == "QC2")
         #expect(status.batteryLevel == nil)
         #expect(status.accessibilityLabel == "bosectl, not connected")
     }

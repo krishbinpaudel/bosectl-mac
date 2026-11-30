@@ -14,6 +14,7 @@ public final class Preferences {
         static let preferredHeadphones = "preferredHeadphones"
         static let showDisconnectedDevices = "showDisconnectedDevices"
         static let importedLegacySettings = "importedBoseBuddySettings"
+        static let lastModel = "lastModel"
 
         static let all = [showBatteryInMenuBar, confirmBeforeSwitch, hasCompletedOnboarding, showUnnamedDevices,
                           showCommandTip, preferredHeadphones, showDisconnectedDevices]
@@ -69,6 +70,12 @@ public final class Preferences {
         didSet { defaults.set(preferredHeadphones, forKey: Key.preferredHeadphones) }
     }
 
+    /// The short model name last shown in the menu bar ("QC2"), so the next
+    /// launch can show it straight away instead of changing shape on attach.
+    public var lastModel: String? {
+        didSet { defaults.set(lastModel, forKey: Key.lastModel) }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showBatteryInMenuBar = defaults.object(forKey: Key.showBatteryInMenuBar) as? Bool ?? true
@@ -78,5 +85,6 @@ public final class Preferences {
         showCommandTip = defaults.object(forKey: Key.showCommandTip) as? Bool ?? true
         showDisconnectedDevices = defaults.object(forKey: Key.showDisconnectedDevices) as? Bool ?? false
         preferredHeadphones = defaults.string(forKey: Key.preferredHeadphones)
+        lastModel = defaults.string(forKey: Key.lastModel)
     }
 }

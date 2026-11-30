@@ -16,7 +16,9 @@ enum MenuBarIcon {
     private static let spacing: CGFloat = 3
 
     static func image(for status: MenuBarStatus, height: CGFloat) -> NSImage {
-        let compact = status.batteryLevel != nil
+        // Laid out for the bar whenever it may appear, so the bar filling in
+        // later doesn't resize or move the name.
+        let compact = status.reservesBatteryRow
         let glyph = status.showsSymbol ? symbol(status.symbolName, pointSize: compact ? 11 : 14) : nil
         let text = status.model.map { NSAttributedString(string: $0, attributes: [
             .font: NSFont.systemFont(ofSize: compact ? 9 : 11, weight: .semibold),

@@ -9,6 +9,7 @@ import SwiftUI
 final class StatusItemController: NSObject {
     private let model: AppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private var lastStatus: MenuBarStatus?
     private let content: MenuBarPanelContent
     private let panel: MenuBarPanel
     private var isShown = false
@@ -172,11 +173,29 @@ final class StatusItemController: NSObject {
 
     private func render() {
         guard let button = item.button else { return }
-        let session = model.coordinator.session
-        let status = MenuBarStatus(attached: session != nil,
-                                   identity: model.snapshot?.identity,
+        let coordinator = model.coordinator
+        let attached = coordinator.session != nil
+        // Best evidence of the model, before the session has read it: the
+        // headphones being attached, else the first paired ones.
+        let identity = model.snapshot?.identity ?? coordinator.headphones?.identity
+            ?? coordinator.paired.first?.identity
+        let status = MenuBarStatus(attached: attached,
+                                   identity: identity,
+                                   rememberedModel: model.preferences.lastModel,
                                    battery: model.snapshot?[Battery.self],
                                    showBattery: model.preferences.showBatteryInMenuBar)
+        if attached, let name = status.model, name != model.preferences.lastModel {
+            model.preferences.lastModel = name
+        }
+        guard status != lastStatus else { return }
+        // Cross-fade instead of snapping, e.g. dimmed to connected or the bar filling in.
+        if lastStatus != nil, let layer = button.layer {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.25
+            layer.add(fade, forKey: "contents")
+        }
+        lastStatus = status
         button.appearsDisabled = status.dimmed
         button.image = MenuBarIcon.image(for: status, height: NSStatusBar.system.thickness)
         button.setAccessibilityLabel(status.accessibilityLabel)

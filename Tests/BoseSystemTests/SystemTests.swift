@@ -58,6 +58,13 @@ private func scratchURL() -> URL {
 }
 
 extension PreferencesTests {
+    @Test func remembersTheLastModelAcrossLaunches() {
+        let defaults = scratchDefaults()
+        #expect(Preferences(defaults: defaults).lastModel == nil)
+        Preferences(defaults: defaults).lastModel = "QC2"
+        #expect(Preferences(defaults: defaults).lastModel == "QC2")
+    }
+
     @Test func importsBoseBuddySettingsOnce() {
         let legacy = scratchDefaults()
         legacy.set(true, forKey: "hasCompletedOnboarding")
