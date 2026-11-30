@@ -143,3 +143,51 @@ private let eqBytes: [UInt8] = [0xF6, 10, 0, 0, 5, 5, 0, 1, 0xF6, 10, 3, 2]
         #expect(PairingMode.readAddresses.isEmpty)
     }
 }
+
+/// Auto-Off (1.4). Captured on a 0x4083 (firmware 10.12.14) while changing it
+/// in the Bose app: Never `00 00 00`, 20 min `14 00 00`, 3 h `b4 00 00`; a
+/// setGet of `3c 00 00` was accepted and read back as 1 hour. QC35-era
+/// headphones use one minutes byte (based-connect).
+@Suite struct AutoOffTests {
+    private func load(_ payload: [UInt8]) async throws -> (AutoOff, FeatureContext, ScriptedDevice, AutoOff.State) {
+        let device = ScriptedDevice()
+        await device.reply(to: .init(1, 4)) { packet in
+            [.status(.init(1, 4), packet.op == .setGet ? packet.payload : payload)]
+        }
+        let feature = try make(AutoOff.self, [.init(1, 4)])
+        let context = await makeContext(device, supporting: [.init(1, 4)])
+        return (feature, context, device, try await feature.load(context))
+    }
+
+    @Test func readsMinutesFromTheNewerLayout() async throws {
+        #expect(try await load([0x00, 0x00, 0x00]).3.minutes == 0)
+        #expect(try await load([0x14, 0x00, 0x00]).3.minutes == 20)
+        #expect(try await load([0xB4, 0x00, 0x00]).3.minutes == 180)
+    }
+
+    @Test func readsTheClassicOneByteLayout() async throws {
+        #expect(try await load([0x14]).3.minutes == 20)
+    }
+
+    @Test func writesInTheLayoutTheHeadphonesUse() async throws {
+        let (feature, context, device, state) = try await load([0x14, 0x00, 0x00])
+        let after = try await feature.set(60, from: state, context: context)
+        #expect(after.minutes == 60)
+        #expect(await device.writes.last?.payload == [0x3C, 0x00, 0x00])
+
+        let (classic, classicContext, classicDevice, classicState) = try await load([0x14])
+        _ = try await classic.set(180, from: classicState, context: classicContext)
+        #expect(await classicDevice.writes.last?.payload == [0xB4])
+    }
+
+    @Test func offersTheBoseAppChoices() {
+        #expect(AutoOff.choices == [0, 5, 20, 40, 60, 180])
+    }
+
+    @Test func rejectsAValueTheHeadphonesDontOffer() async throws {
+        let (feature, context, device, state) = try await load([0x14, 0x00, 0x00])
+        let writesBefore = await device.writes.count
+        await #expect(throws: TransportError.self) { try await feature.set(7, from: state, context: context) }
+        #expect(await device.writes.count == writesBefore)
+    }
+}

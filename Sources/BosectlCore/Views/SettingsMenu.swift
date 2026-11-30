@@ -44,8 +44,23 @@ struct SettingsMenu: View {
             }
             Button("Setup Guide…") { actions.openSetupGuide() }
             Button("Open Bluetooth Settings") { actions.openBluetoothSettings() }
-            if model.snapshot?.has(Power.self) == true {
-                Divider()
+            let autoOff = model.snapshot?[AutoOff.self]
+            let canPowerOff = model.snapshot?.has(Power.self) == true
+            if autoOff != nil || canPowerOff { Divider() }
+            if let autoOff {
+                Picker("Auto-Off", selection: Binding(
+                    get: { autoOff.minutes },
+                    set: { minutes in Task { await model.setAutoOff(minutes: minutes) } }
+                )) {
+                    // Keep a value set elsewhere visible even if it isn't a standard choice.
+                    let choices = AutoOff.choices.contains(autoOff.minutes)
+                        ? AutoOff.choices : (AutoOff.choices + [autoOff.minutes]).sorted()
+                    ForEach(choices, id: \.self) { Text(PanelText.autoOff($0)).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .disabled(model.pending.contains(.autoOff))
+            }
+            if canPowerOff {
                 Button("Power Off Headphones…") { confirmPowerOff = true }
             }
             Divider()

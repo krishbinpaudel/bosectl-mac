@@ -421,7 +421,8 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         coordinator.start()
         #expect(await ready(coordinator))
         let snapshot = try #require(model.snapshot)
-        let controls: Set<FunctionAddress> = [.init(1, 7), .init(1, 9), .init(1, 10), .init(1, 11), .init(31, 10)]
+        let controls: Set<FunctionAddress> = [.init(1, 4), .init(1, 7), .init(1, 9), .init(1, 10), .init(1, 11),
+                                              .init(31, 10)]
         let before = await changes(env, to: controls)
 
         let cancelling = try #require(snapshot[NoiseCancelling.self])
@@ -431,11 +432,25 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         await model.setMultipoint(try #require(snapshot[Multipoint.self]).enabled)
         await model.setShortcutAction(try #require(snapshot[ShortcutButton.self]).action)
         if let sidetone = snapshot[Sidetone.self] { await model.setSidetone(sidetone.level) }
+        await model.setAutoOff(minutes: try #require(snapshot[AutoOff.self]).minutes)
         if let band = snapshot[Equalizer.self]?.bands.first { await model.setEQ(band: band.id, value: band.value) }
 
         #expect(model.message == nil)
         let after = await changes(env, to: controls)
         #expect(after == before)
+    }
+
+    @Test func autoOffChangeIsSentAndShown() async throws {
+        let env = FakeEnvironment(identity: PreviewFixtures.qc2Identity)
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        await model.setAutoOff(minutes: 20)
+        #expect(model.message == nil)
+        let shown = await eventually { model.snapshot?[AutoOff.self]?.minutes == 20 }
+        #expect(shown)
+        let sent = await changes(env, to: [.init(1, 4)])
+        #expect(sent == 1)
     }
 
     @Test func unchangedClassicLevelSendsNothing() async throws {

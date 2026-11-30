@@ -10,6 +10,7 @@ public enum PendingAction: Hashable, Sendable {
     case mode
     case eq(band: Int)
     case sidetone
+    case autoOff
     case rename
     case multipoint
     case immersive
@@ -189,6 +190,15 @@ public final class AppModel {
         await run(.eq(band: band)) { session in
             try await session.perform(Equalizer.self) { feature, context, state throws(TransportError) in
                 try await feature.set(band: band, to: value, in: state, context: context)
+            }
+        }
+    }
+
+    public func setAutoOff(minutes: Int) async {
+        if isAlready(AutoOff.self, { $0.minutes == minutes }) { return }
+        await run(.autoOff) { session in
+            try await session.perform(AutoOff.self) { feature, context, state throws(TransportError) in
+                try await feature.set(minutes, from: state, context: context)
             }
         }
     }

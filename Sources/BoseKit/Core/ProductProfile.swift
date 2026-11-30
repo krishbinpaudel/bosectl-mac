@@ -124,6 +124,7 @@ public enum ProductProfiles {
             .init(31, 10),                              // live sound settings (immersive audio)
             .init(1, 9),                                // Shortcut button action
             .init(2, 5),                                // charging (2.3 is unsupported here)
+            .init(1, 4),                                // Auto-Off (verified against the Bose app)
         ],
         eqBandNames: standardEQBandNames,
         defaultModeNames: standardModeNames,

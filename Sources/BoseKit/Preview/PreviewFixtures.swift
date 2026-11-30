@@ -33,6 +33,8 @@ public enum PreviewFixtures {
         public var eq: [Int8] = [0, 0, 0]
         public var multipoint = true
         public var sidetone: UInt8 = 0
+        /// 1.4, minutes; 0 is never.
+        public var autoOff: UInt16 = 0
         public var source: BluetoothAddress? = PreviewFixtures.iPhone
         public var peerOrder: [BluetoothAddress] = [thisMac, iPhone, unnamed, iPad]
         public var peers: [BluetoothAddress: PeerEntry] = [
@@ -119,6 +121,13 @@ public enum PreviewFixtures {
                 if packet.op == .setGet, packet.payload.count == 2 { model.update { $0.sidetone = packet.payload[1] } }
                 let level = model.read(\.sidetone)
                 return [.status(.init(1, 11), [level > 0 ? 1 : 0, level])]
+            },
+            .init(1, 4): { packet in
+                if packet.op == .setGet, packet.payload.count >= 2 {
+                    model.update { $0.autoOff = UInt16(packet.payload[0]) | UInt16(packet.payload[1]) << 8 }
+                }
+                let minutes = model.read(\.autoOff)
+                return [.status(.init(1, 4), [UInt8(minutes & 0xFF), UInt8(minutes >> 8), 0])]
             },
             .init(4, 4): { _ in
                 let order = model.read(\.peerOrder)

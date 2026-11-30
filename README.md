@@ -45,6 +45,8 @@ bosectl runs.
 - **More controls.** Noise cancelling on/off and strength (0–10), Immersive
   Audio (Off / Still / Motion), the Shortcut button action, and classic
   noise cancelling (Off / Low / High) on QC35-generation headphones.
+- **Auto-Off** from the gear menu: Never, 5, 20 or 40 minutes, 1 or 3 hours,
+  the same choices as the Bose app.
 - **Rename your headphones** from the gear menu or by double-clicking the name.
 - **Several Bose headphones?** Switch between them from the header.
 - **Spotlight, Siri and Shortcuts.** Type "ANC off", "aware", "spatial",
@@ -63,7 +65,7 @@ bosectl runs.
   shows those. See [Supported headphones](#supported-headphones).
 - **Rebuilt as layered Swift modules**: protocol, transport, device features,
   macOS integration and UI. Dependencies only point downward, and each
-  module has its own tests (280 unit tests, no hardware needed).
+  module has its own tests (290 unit tests, no hardware needed).
 - **Event-driven Bluetooth.** A dedicated thread sleeps until Bluetooth has
   data. No busy-wait loop, no polling watchdog, no fixed sleeps. Every
   command is confirmed by the headphones' reply.
@@ -80,7 +82,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 | Headphones | Status | What works |
 |---|---|---|
 | **QuietComfort Headphones (2023)** · `0x4075` | ✅ Verified | Modes, noise control, EQ, sidetone, devices and multipoint, battery and charging, rename, power off |
-| **QC 2 / QC Ultra-generation headphones** · `0x4083` | ✅ Verified | Everything above, plus noise-cancelling strength, Immersive Audio and the Shortcut button |
+| **QC 2 / QC Ultra-generation headphones** · `0x4083` | ✅ Verified | Everything above, plus noise-cancelling strength, Immersive Audio, the Shortcut button and Auto-Off |
 | **QC Ultra Earbuds, QC Earbuds II** and other models with noise-control modes | 🟡 Expected | Each feature the headphones report. The mode layout is detected automatically |
 | **QC35 / QC35 II** | 🟡 Expected | Battery, name, devices, multipoint, power, noise cancelling Off / Low / High |
 | **NC700** and others whose only noise control is the older level setting | 🟠 Partial | Everything except noise cancelling (that setting's write format is unknown) |

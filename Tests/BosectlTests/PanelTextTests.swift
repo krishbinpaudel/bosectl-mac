@@ -8,6 +8,12 @@ import Testing
     let phone = Peer(address: BluetoothAddress(string: "44:A1:0E:BD:52:12")!, name: "iPhone", connected: true, isLocal: false, isBoseProduct: false)
     let pad = Peer(address: BluetoothAddress(string: "60:F5:49:25:AC:E1")!, name: "iPad", connected: false, isLocal: false, isBoseProduct: false)
 
+    @Test func autoOffChoicesReadLikeTheBoseApp() {
+        #expect(AutoOff.choices.map(PanelText.autoOff) == ["Never", "5 Minutes", "20 Minutes", "40 Minutes",
+                                                            "1 Hour", "3 Hours"])
+        #expect(PanelText.autoOff(90) == "90 Minutes")
+    }
+
     @Test func subtitleNamesWhatIsPlaying() {
         #expect(PanelText.subtitle(attached: true, playing: mac, connectedCount: 2) == "Playing from This Mac")
         #expect(PanelText.subtitle(attached: true, playing: phone, connectedCount: 2) == "Playing from iPhone")

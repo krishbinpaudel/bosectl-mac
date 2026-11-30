@@ -53,6 +53,15 @@ enum PanelText {
 
     /// SF Symbol for a mode: the built-in names first, then by how much the
     /// mode cancels (full cancellation = level 0).
+    /// A choice in the Auto-Off menu, worded like the Bose app.
+    static func autoOff(_ minutes: Int) -> String {
+        switch minutes {
+        case 0: "Never"
+        case let m where m >= 60 && m % 60 == 0: m == 60 ? "1 Hour" : "\(m / 60) Hours"
+        default: "\(minutes) Minutes"
+        }
+    }
+
     static func symbol(for mode: NoiseModes.Mode) -> String {
         switch CommandResolver.normalized(mode.name) {
         case "quiet": "person.and.background.dotted"

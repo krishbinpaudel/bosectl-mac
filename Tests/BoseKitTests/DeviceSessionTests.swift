@@ -73,10 +73,11 @@ actor SnapshotRecorder {
         #expect(snapshot[ProductInfo.self]?.firmware == "1.0.6-80+f5f219b")
         #expect(snapshot[PairingMode.self] == PairingMode.State(active: false))
         #expect(snapshot[Power.self] == Power.State())
-        // 0x4075 has no evidence for 31.10 or 1.9, so the features on them aren't
-        // seeded; the QC35-family control is for products without modes.
+        // 0x4075 has no evidence for 31.10, 1.9 or 1.4, so the features on them
+        // aren't seeded; the QC35-family control is for products without modes.
         #expect(snapshot.activeFeatures == Set(FeatureRegistry.all.map { $0.id })
-            .subtracting([ImmersiveAudio.id, NoiseCancelling.id, ShortcutButton.id, ClassicNoiseCancelling.id]))
+            .subtracting([ImmersiveAudio.id, NoiseCancelling.id, ShortcutButton.id, ClassicNoiseCancelling.id,
+                          AutoOff.id]))
     }
 
     @Test func qc2ReachesReadyWithEveryFeature() async throws {
@@ -87,6 +88,7 @@ actor SnapshotRecorder {
         // Every feature but the QC35-family control, which is for products without modes.
         #expect(snapshot.activeFeatures == Set(FeatureRegistry.all.map { $0.id }).subtracting([ClassicNoiseCancelling.id]))
         #expect(snapshot[ImmersiveAudio.self] == ImmersiveAudio.State(setting: .off))
+        #expect(snapshot[AutoOff.self]?.minutes == 0)
     }
 
     @Test func batteryAndModesPublishBeforePeers() async throws {
