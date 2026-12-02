@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.3.0 — 2026-12-02
 
 - **Save Diagnostic Report…** in the gear menu, for testers who don't use
   the terminal. It saves a zip on the Desktop with a summary (Mac, macOS,

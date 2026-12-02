@@ -1,23 +1,28 @@
-# bosectl 2.2.0
+# bosectl 2.3.0
 
 **macOS 26 on Apple silicon.** Upgrading: replace the app in Applications;
 settings are kept.
 
 ## What's new
 
-- **One-click Hammerspoon setup.** bosectl now ships its
-  [Hammerspoon](https://www.hammerspoon.org) helper, which shows the menu bar
-  icon only while your headphones are connected. Choose **Show Only While
-  Connected (Hammerspoon)** from the gear menu: bosectl copies the helper into
-  Hammerspoon's config folder, adds `require("bosectl").start()` to
-  `init.lua` unless it's already there, and restarts Hammerspoon. Nothing
-  else in your config changes. A checkmark shows once it's set up, and
-  **Update Hammerspoon Helper** appears when a newer helper ships. The item
-  is hidden if Hammerspoon isn't installed.
+- **Save Diagnostic Report…** in the gear menu. If something doesn't work
+  with your headphones, connect them, try it, then choose this. After about a
+  minute a `bosectl-report-<date>.zip` appears on your Desktop; send it along
+  with a sentence about what went wrong. No terminal needed.
+
+  The report only reads from the headphones; it never changes a setting. It
+  contains bosectl's logs, the messages exchanged with the headphones,
+  everything they answer to a read, your macOS version and Mac model, and
+  any bosectl crash reports. It also includes the names of your headphones
+  and of the devices paired with them, so only send it to someone you trust.
+  bosectl itself never sends anything anywhere.
+- **More detailed logs** in `~/Library/Logs`, kept to a small size.
+
+Especially wanted: reports from **QC35 / QC35 II** owners.
 
 ## Install
 
-Download `bosectl-mac-2.2.0.dmg`, drag bosectl to Applications. The app isn't
+Download `bosectl-mac-2.3.0.dmg`, drag bosectl to Applications. The app isn't
 notarized: right-click it and choose **Open** the first time, or see
 [INSTALL.md](https://github.com/krishbinpaudel/bosectl-mac/blob/main/INSTALL.md).
 
