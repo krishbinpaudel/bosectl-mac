@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 — 2026-12-01
 
 - **One-click Hammerspoon setup**: the app now ships the helper. Gear menu >
   **Show Only While Connected (Hammerspoon)** copies it into Hammerspoon's

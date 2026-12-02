@@ -11,7 +11,7 @@ later launches are normal.
 
 ## 1. Put bosectl in Applications
 
-1. Download **`bosectl-mac-2.1.0.dmg`** from the [Releases](https://github.com/krishbinpaudel/bosectl-mac/releases/latest) page.
+1. Download **`bosectl-mac-2.2.0.dmg`** from the [Releases](https://github.com/krishbinpaudel/bosectl-mac/releases/latest) page.
 2. Open the DMG.
 3. Drag **bosectl** into the **Applications** folder.
 4. Eject the DMG.
