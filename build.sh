@@ -25,6 +25,8 @@ for resource in AppIcon.icns; do
     cp "Resources/$resource" "$APP/Contents/Resources/$resource"
   fi
 done
+# The Hammerspoon helper the gear menu installs.
+cp extras/hammerspoon/bosectl.lua "$APP/Contents/Resources/bosectl.lua"
 
 echo "Extracting App Intents metadata..."
 WORK="$(mktemp -d)"

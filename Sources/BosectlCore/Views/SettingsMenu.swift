@@ -37,6 +37,22 @@ struct SettingsMenu: View {
                 get: { model.launchAtLogin },
                 set: { model.setLaunchAtLogin($0) }
             ))
+            switch model.hammerspoonStatus {
+            case .unavailable:
+                EmptyView()
+            case .installed:
+                // Already in Hammerspoon's config; remove it there to undo.
+                Toggle("Show Only While Connected (Hammerspoon)", isOn: .constant(true))
+                    .disabled(true)
+            case .notInstalled:
+                Button("Show Only While Connected (Hammerspoon)") {
+                    Task { await model.installHammerspoonHelper() }
+                }
+            case .outdated:
+                Button("Update Hammerspoon Helper") {
+                    Task { await model.installHammerspoonHelper() }
+                }
+            }
             Divider()
             Button("Copy Diagnostics") {
                 NSPasteboard.general.clearContents()

@@ -1,7 +1,8 @@
 -- Hammerspoon helper: run bosectl only while Bose headphones are connected to
 -- this Mac, so its menu bar icon is there only when there's something to control.
 --
--- Install:
+-- Install: bosectl's gear menu > Show Only While Connected (Hammerspoon).
+-- bosectl ships this file and sets it up. By hand instead:
 --   cp extras/hammerspoon/bosectl.lua ~/.hammerspoon/
 --   echo 'require("bosectl").start()' >> ~/.hammerspoon/init.lua
 -- then Reload Config from the Hammerspoon menu.

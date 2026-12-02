@@ -22,6 +22,7 @@ public enum UserMessage: Equatable, Sendable {
     case noResponse
     case featureUnavailable
     case loginItemFailed(String)
+    case hammerspoonSetupFailed(String)
     case generic(String)
 
     public var text: String {
@@ -58,6 +59,8 @@ public enum UserMessage: Equatable, Sendable {
             "These headphones don't support that."
         case .loginItemFailed(let detail):
             "Couldn't update the login item: \(detail)"
+        case .hammerspoonSetupFailed(let detail):
+            "Couldn't set up Hammerspoon: \(detail)"
         case .generic(let text):
             text
         }

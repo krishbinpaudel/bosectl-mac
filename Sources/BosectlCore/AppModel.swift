@@ -42,6 +42,12 @@ public final class AppModel {
     public private(set) var macAudioAvailable = false
     public private(set) var launchAtLogin = LoginItem.isEnabled
     public var pendingSwitch: PeerSwitchPrompt?
+    /// Whether the Hammerspoon helper can be, or already is, set up.
+    public private(set) var hammerspoonStatus: HammerspoonHelper.Status = .unavailable
+
+    @ObservationIgnored var hammerspoonHelper = HammerspoonHelper()
+    @ObservationIgnored var hammerspoonInstalled: @MainActor () -> Bool = { HammerspoonApp.isInstalled }
+    @ObservationIgnored var reloadHammerspoon: @MainActor () async -> Void = { await HammerspoonApp.reload() }
 
     /// How long to wait for macOS to add or remove the audio output.
     @ObservationIgnored var macAudioDeadline: Duration = .seconds(5)
@@ -62,6 +68,7 @@ public final class AppModel {
             for await _ in changes { self?.refreshMacAudio() }
         }
         refreshMacAudio()
+        refreshHammerspoonStatus()
     }
 
     // MARK: - Derived state
@@ -79,6 +86,7 @@ public final class AppModel {
 
     public func popoverOpened() {
         refreshMacAudio()
+        refreshHammerspoonStatus()
         Task { await coordinator.refreshPaired() }
         guard let session = coordinator.session else { return }
         Task {
@@ -270,6 +278,25 @@ public final class AppModel {
             message = .loginItemFailed(error.localizedDescription)
         }
         launchAtLogin = LoginItem.isEnabled
+    }
+
+    func refreshHammerspoonStatus() {
+        hammerspoonStatus = hammerspoonHelper.status(hammerspoonInstalled: hammerspoonInstalled())
+    }
+
+    /// Adds the helper to Hammerspoon's config (if it isn't there already) and
+    /// restarts Hammerspoon so it takes effect.
+    public func installHammerspoonHelper() async {
+        do {
+            try hammerspoonHelper.install()
+        } catch {
+            message = .hammerspoonSetupFailed(error.localizedDescription)
+            refreshHammerspoonStatus()
+            return
+        }
+        Log.record("Hammerspoon helper installed in \(hammerspoonHelper.configDirectory.path)")
+        refreshHammerspoonStatus()
+        await reloadHammerspoon()
     }
 
     // MARK: - Devices

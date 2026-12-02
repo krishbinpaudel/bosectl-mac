@@ -669,3 +669,55 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         #expect(status.summary == "Bose QC Headphones is at 30%.")
     }
 }
+
+@Suite @MainActor struct HammerspoonSetupTests {
+    func scratch() throws -> (config: URL, script: URL) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("HammerspoonSetup-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let script = root.appendingPathComponent("bosectl.lua")
+        try "-- helper\n".write(to: script, atomically: true, encoding: .utf8)
+        return (root.appendingPathComponent(".hammerspoon"), script)
+    }
+
+    @Test func installingSetsUpTheConfigAndReloadsHammerspoon() async throws {
+        let (config, script) = try scratch()
+        let (model, _) = makeApp(FakeEnvironment())
+        var reloads = 0
+        model.hammerspoonHelper = HammerspoonHelper(configDirectory: config, script: script)
+        model.hammerspoonInstalled = { true }
+        model.reloadHammerspoon = { reloads += 1 }
+        model.refreshHammerspoonStatus()
+        #expect(model.hammerspoonStatus == .notInstalled)
+
+        await model.installHammerspoonHelper()
+        #expect(model.hammerspoonStatus == .installed)
+        #expect(model.message == nil)
+        #expect(reloads == 1)
+    }
+
+    @Test func noHammerspoonMeansNothingToOffer() throws {
+        let (config, script) = try scratch()
+        let (model, _) = makeApp(FakeEnvironment())
+        model.hammerspoonHelper = HammerspoonHelper(configDirectory: config, script: script)
+        model.hammerspoonInstalled = { false }
+        model.refreshHammerspoonStatus()
+        #expect(model.hammerspoonStatus == .unavailable)
+    }
+
+    @Test func aFailedInstallIsReportedAndDoesNotReload() async throws {
+        let (config, script) = try scratch()
+        // The config folder's path is taken by a file, so it can't be created.
+        try "".write(to: config, atomically: true, encoding: .utf8)
+        let (model, _) = makeApp(FakeEnvironment())
+        var reloads = 0
+        model.hammerspoonHelper = HammerspoonHelper(configDirectory: config, script: script)
+        model.hammerspoonInstalled = { true }
+        model.reloadHammerspoon = { reloads += 1 }
+        await model.installHammerspoonHelper()
+        #expect(reloads == 0)
+        guard case .hammerspoonSetupFailed = model.message else {
+            Issue.record("expected a setup failure, got \(String(describing: model.message))")
+            return
+        }
+    }
+}

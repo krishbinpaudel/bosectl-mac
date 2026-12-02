@@ -65,7 +65,7 @@ bosectl runs.
   shows those. See [Supported headphones](#supported-headphones).
 - **Rebuilt as layered Swift modules**: protocol, transport, device features,
   macOS integration and UI. Dependencies only point downward, and each
-  module has its own tests (290 unit tests, no hardware needed).
+  module has its own tests (301 unit tests, no hardware needed).
 - **Event-driven Bluetooth.** A dedicated thread sleeps until Bluetooth has
   data. No busy-wait loop, no polling watchdog, no fixed sleeps. Every
   command is confirmed by the headphones' reply.
@@ -126,7 +126,7 @@ connection at a time. Your settings come across automatically.
   disconnect it. When both audio connections are in use, bosectl drops the
   non-Mac device, or asks you which one if you turn that on in the gear menu.
 - **Gear menu**: rename the headphones, the battery in the menu bar, launch
-  at login, show or hide disconnected and unnamed devices, power off, the
+  at login, the Hammerspoon helper, show or hide disconnected and unnamed devices, power off, the
   setup guide.
 - **Spotlight / Siri / Shortcuts**: search "ANC", "aware", "spatial",
   "battery", "connect" or "multipoint".
@@ -137,12 +137,20 @@ With [Hammerspoon](https://www.hammerspoon.org), bosectl can run only while
 your Bose headphones are connected to this Mac, so its icon appears and
 disappears with them:
 
+With Hammerspoon installed, choose **Show Only While Connected
+(Hammerspoon)** from the gear menu. bosectl ships the helper script: it
+copies it into Hammerspoon's config folder, adds
+`require("bosectl").start()` to `init.lua` unless it's already there, and
+restarts Hammerspoon. Nothing else in your config changes. Once set up, the
+item shows a checkmark; after an update that changes the script, it reads
+**Update Hammerspoon Helper**. To set it up by hand instead:
+
 ```sh
 cp extras/hammerspoon/bosectl.lua ~/.hammerspoon/
 echo 'require("bosectl").start()' >> ~/.hammerspoon/init.lua
 ```
 
-Then choose **Reload Config** from the Hammerspoon menu. There's nothing to
+and choose **Reload Config** from the Hammerspoon menu. There's nothing to
 configure. bosectl lists the Bose headphones paired with this Mac in
 `~/Library/Application Support/bosectl/headphones.json`, and the script
 recognises any of them by address, so renaming them doesn't matter. It

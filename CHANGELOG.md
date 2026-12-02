@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **One-click Hammerspoon setup**: the app now ships the helper. Gear menu >
+  **Show Only While Connected (Hammerspoon)** copies it into Hammerspoon's
+  config folder, adds `require("bosectl").start()` to `init.lua` unless it's
+  already there, and restarts Hammerspoon. A checkmark shows when it's set
+  up; **Update Hammerspoon Helper** appears when a newer script ships. The
+  item is hidden when Hammerspoon isn't installed.
+
 ## 2.1.0 — 2026-11-30
 
 - **Auto-Off** in the gear menu: Never, 5, 20 or 40 minutes, 1 or 3 hours
