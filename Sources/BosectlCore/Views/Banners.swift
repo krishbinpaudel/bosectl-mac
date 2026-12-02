@@ -7,6 +7,7 @@ struct Banners: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            UpdateBanner(model: model)
             if let progress = model.reportProgress {
                 banner(symbol: "doc.text.magnifyingglass", tint: .accentColor,
                        title: "Saving diagnostic report", text: progress, dismiss: nil)
@@ -28,7 +29,7 @@ struct Banners: View {
     }
 
     private var hasBanner: Bool {
-        model.message != nil || linkLossMessage != nil || model.reportProgress != nil || model.snapshot?[PairingMode.self]?.active == true
+        model.message != nil || linkLossMessage != nil || model.reportProgress != nil || model.update != .idle || model.snapshot?[PairingMode.self]?.active == true
     }
 
     /// Shown after the link drops on its own, until the user reconnects.
@@ -58,5 +59,50 @@ struct Banners: View {
         }
         .padding(10)
         .glassEffect(.regular.tint(tint.opacity(0.15)), in: .rect(cornerRadius: 12))
+    }
+}
+
+/// A newer bosectl: what it is and a button to install it.
+private struct UpdateBanner: View {
+    let model: AppModel
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        switch model.update {
+        case .idle:
+            EmptyView()
+        case .checking, .installing:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(model.update == .checking ? "Checking for updates…" : "Downloading and installing…")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .glassEffect(.regular.tint(Color.accentColor.opacity(0.15)), in: .rect(cornerRadius: 12))
+        case .available(let release):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+                    Text("bosectl \(release.version) is available.")
+                        .font(.callout.weight(.semibold))
+                    Spacer(minLength: 0)
+                    Button { model.dismissUpdate() } label: {
+                        Image(systemName: "xmark").font(.caption.weight(.bold))
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Dismiss")
+                }
+                HStack {
+                    Button("Install & Relaunch") { Task { await model.installUpdate() } }
+                        .buttonStyle(.borderedProminent)
+                    Button("Release Notes") { openURL(release.page) }
+                }
+                .controlSize(.small)
+            }
+            .padding(10)
+            .glassEffect(.regular.tint(Color.accentColor.opacity(0.15)), in: .rect(cornerRadius: 12))
+        }
     }
 }

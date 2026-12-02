@@ -41,6 +41,7 @@ let package = Package(
                 .linkedFramework("IOBluetooth"),
                 .linkedFramework("CoreAudio"),
                 .linkedFramework("ServiceManagement"),
+                .linkedFramework("Carbon"),
             ]
         ),
 

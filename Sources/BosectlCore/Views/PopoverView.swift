@@ -7,13 +7,16 @@ public struct PopoverActions {
     public var openSetupGuide: @MainActor () -> Void
     public var openBluetoothSettings: @MainActor () -> Void
     public var quit: @MainActor () -> Void
+    public var openShortcutSettings: @MainActor () -> Void
 
     public init(openSetupGuide: @escaping @MainActor () -> Void = {},
                 openBluetoothSettings: @escaping @MainActor () -> Void = {},
-                quit: @escaping @MainActor () -> Void = {}) {
+                quit: @escaping @MainActor () -> Void = {},
+                openShortcutSettings: @escaping @MainActor () -> Void = {}) {
         self.openSetupGuide = openSetupGuide
         self.openBluetoothSettings = openBluetoothSettings
         self.quit = quit
+        self.openShortcutSettings = openShortcutSettings
     }
 }
 

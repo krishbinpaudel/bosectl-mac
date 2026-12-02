@@ -98,9 +98,18 @@ build. bosectl is a local, open-source utility, so the release is ad-hoc
 signed instead. The full source is in this repository; you can build it
 yourself with `make package`.
 
-The app has no networking, accounts, telemetry, or cloud. It only talks to the
-headphones over Bluetooth and writes a capped local log at
-`~/Library/Logs/bosectl.log`.
+The app has no accounts, telemetry, or cloud. It talks to the headphones over
+Bluetooth and writes capped local logs in `~/Library/Logs`. It goes online
+only when you choose **Check for Updates…**, to ask GitHub for the latest
+release.
+
+## Updating
+
+Gear menu → **Check for Updates…**. If a newer version exists, click
+**Install & Relaunch**: bosectl downloads it from GitHub, verifies it, replaces
+itself and restarts. No Gatekeeper prompt this time, and your settings and
+Bluetooth permission are kept. (Updating by downloading the dmg and replacing
+the app still works too.)
 
 ## If it still won't open
 

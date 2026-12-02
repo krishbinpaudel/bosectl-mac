@@ -26,11 +26,16 @@ public enum UserMessage: Equatable, Sendable {
     /// A diagnostic report was saved to the Desktop (file name).
     case reportSaved(String)
     case reportFailed(String)
+    case upToDate(String)
+    case updateFailed(String)
     case generic(String)
 
     /// Good news rather than a problem.
     public var isInfo: Bool {
-        if case .reportSaved = self { true } else { false }
+        switch self {
+        case .reportSaved, .upToDate: true
+        default: false
+        }
     }
 
     public var text: String {
@@ -71,6 +76,10 @@ public enum UserMessage: Equatable, Sendable {
             "Couldn't set up Hammerspoon: \(detail)"
         case .reportSaved(let name):
             "Saved \(name) to your Desktop. Send that file to whoever asked for it."
+        case .upToDate(let version):
+            "bosectl \(version) is the latest version."
+        case .updateFailed(let detail):
+            "Couldn't update: \(detail)"
         case .reportFailed(let detail):
             "Couldn't save the diagnostic report: \(detail)"
         case .generic(let text):

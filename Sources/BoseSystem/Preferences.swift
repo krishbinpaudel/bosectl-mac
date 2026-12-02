@@ -15,6 +15,9 @@ public final class Preferences {
         static let showDisconnectedDevices = "showDisconnectedDevices"
         static let importedLegacySettings = "importedBoseBuddySettings"
         static let lastModel = "lastModel"
+        static let lowBatteryNotifications = "lowBatteryNotifications"
+        static let lowBatteryAlerted = "lowBatteryAlerted"
+        static let modeShortcut = "modeShortcut"
 
         static let all = [showBatteryInMenuBar, confirmBeforeSwitch, hasCompletedOnboarding, showUnnamedDevices,
                           showCommandTip, preferredHeadphones, showDisconnectedDevices]
@@ -76,6 +79,22 @@ public final class Preferences {
         didSet { defaults.set(lastModel, forKey: Key.lastModel) }
     }
 
+    /// Notify at 20% and 10%, like AirPods.
+    public var lowBatteryNotifications: Bool {
+        didSet { defaults.set(lowBatteryNotifications, forKey: Key.lowBatteryNotifications) }
+    }
+
+    /// Per headphones address, the lowest level already notified this
+    /// discharge, so a relaunch or reconnect doesn't notify again.
+    public var lowBatteryAlerted: [String: Int] {
+        didSet { defaults.set(lowBatteryAlerted, forKey: Key.lowBatteryAlerted) }
+    }
+
+    /// The global shortcut that cycles noise modes; nil when turned off.
+    public var modeShortcut: GlobalShortcut? {
+        didSet { defaults.set(modeShortcut?.stored ?? "none", forKey: Key.modeShortcut) }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showBatteryInMenuBar = defaults.object(forKey: Key.showBatteryInMenuBar) as? Bool ?? true
@@ -86,5 +105,9 @@ public final class Preferences {
         showDisconnectedDevices = defaults.object(forKey: Key.showDisconnectedDevices) as? Bool ?? false
         preferredHeadphones = defaults.string(forKey: Key.preferredHeadphones)
         lastModel = defaults.string(forKey: Key.lastModel)
+        lowBatteryNotifications = defaults.object(forKey: Key.lowBatteryNotifications) as? Bool ?? true
+        modeShortcut = defaults.string(forKey: Key.modeShortcut).map(GlobalShortcut.init(stored:))
+            ?? .cycleModesDefault
+        lowBatteryAlerted = defaults.dictionary(forKey: Key.lowBatteryAlerted) as? [String: Int] ?? [:]
     }
 }

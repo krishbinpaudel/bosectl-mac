@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel?
     private var statusItem: StatusItemController?
     private var onboardingWindow: NSWindow?
+    private var shortcutWindow: NSWindow?
+    private let modeHUD = ModeHUD()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let index = CommandLine.arguments.firstIndex(of: "--snapshot") {
@@ -27,6 +29,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // For the Hammerspoon helper in extras/hammerspoon: which headphones are ours.
         coordinator.onPairedChanged = { HeadphonesList.publish($0) }
         let model = AppModel(preferences: preferences, coordinator: coordinator, environment: environment)
+        model.batteryNotifier = SystemBatteryNotifier()
+        model.onModeShortcut = { [weak self, weak model] in
+            guard let model else { return }
+            Task { self?.modeHUD.show(await model.cycleNoiseMode()) }
+        }
+        model.enableModeShortcut()
+        if CommandLine.arguments.contains("--test-low-battery-notification") {
+            Task { await model.postTestLowBatteryNotification() }
+        }
         self.model = model
         // Spotlight / Siri / Shortcuts actions run in this process against this model.
         AppDependencyManager.shared.add(dependency: model)
@@ -34,7 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController(model: model, actions: PopoverActions(
             openSetupGuide: { [weak self] in self?.showOnboarding() },
             openBluetoothSettings: { Self.openBluetoothSettings() },
-            quit: { NSApp.terminate(nil) }
+            quit: { NSApp.terminate(nil) },
+            openShortcutSettings: { [weak self] in self?.showShortcutSettings() }
         ))
         Log.record("bosectl \(Bundle.main.shortVersion) launched")
 
@@ -46,6 +58,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - Onboarding
+
+    private func showShortcutSettings() {
+        guard let model else { return }
+        if let shortcutWindow {
+            shortcutWindow.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+            return
+        }
+        let view = ShortcutSettingsView(model: model) { [weak self] in self?.shortcutWindow?.close() }
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: ShortcutSettingsView.size),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = "Keyboard Shortcut"
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        shortcutWindow = window
+    }
 
     private func showOnboarding() {
         guard let model else { return }

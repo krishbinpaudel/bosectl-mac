@@ -41,6 +41,14 @@ enum PanelText {
         available ? name : "\(name) — Not Connected"
     }
 
+    static func classicLevel(_ level: ClassicNoiseCancelling.Level) -> String {
+        switch level {
+        case .off: "Off"
+        case .low: "Low"
+        case .high: "High"
+        }
+    }
+
     static func title(for action: ShortcutButton.Action) -> String {
         switch action {
         case .immersiveAudio: "Immersive Audio"

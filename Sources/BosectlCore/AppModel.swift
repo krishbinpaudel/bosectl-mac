@@ -38,7 +38,7 @@ public final class AppModel {
     public let coordinator: ConnectionCoordinator
 
     public private(set) var pending: Set<PendingAction> = []
-    public private(set) var message: UserMessage?
+    public internal(set) var message: UserMessage?
     public private(set) var macAudioAvailable = false
     public private(set) var launchAtLogin = LoginItem.isEnabled
     public var pendingSwitch: PeerSwitchPrompt?
@@ -46,6 +46,17 @@ public final class AppModel {
     public private(set) var hammerspoonStatus: HammerspoonHelper.Status = .unavailable
     /// What a diagnostic report being saved is doing; nil when none is.
     public private(set) var reportProgress: String?
+    public internal(set) var update: UpdateState = .idle
+    @ObservationIgnored var updates = UpdateActions.live
+
+    /// The mode shortcut couldn't be registered (another app has it).
+    public private(set) var modeShortcutTaken = false
+    /// Called when the mode shortcut is pressed (the app cycles and shows a HUD).
+    @ObservationIgnored public var onModeShortcut: (@MainActor () -> Void)?
+    @ObservationIgnored private var modeHotKey: GlobalHotKey?
+
+    /// Set by the app; nil (tests, previews) posts nothing.
+    @ObservationIgnored public var batteryNotifier: (any BatteryNotifier)?
     @ObservationIgnored var reportDestination = DiagnosticReport.desktop
     @ObservationIgnored var revealReport: @MainActor (URL) -> Void = { DiagnosticReport.reveal($0) }
 
@@ -66,6 +77,9 @@ public final class AppModel {
             guard let self else { return }
             await session.setMenuBarBatteryVisible(self.preferences.showBatteryInMenuBar)
             self.refreshMacAudio()
+        }
+        coordinator.onBatteryChanged = { [weak self] headphones, snapshot in
+            self?.checkLowBattery(headphones, snapshot)
         }
         let changes = environment.audioChanges()
         audioListener = Task { [weak self] in
@@ -282,6 +296,60 @@ public final class AppModel {
             message = .loginItemFailed(error.localizedDescription)
         }
         launchAtLogin = LoginItem.isEnabled
+    }
+
+    /// Notifies at 20% and 10% (see `LowBatteryAlerts`), once per discharge.
+    private func checkLowBattery(_ headphones: PairedHeadphones, _ snapshot: DeviceSnapshot) {
+        guard let battery = snapshot[Battery.self] else { return }
+        let key = headphones.address.description
+        let next = LowBatteryAlerts.next(percent: battery.percent, charging: battery.charging,
+                                         alerted: preferences.lowBatteryAlerted[key])
+        if preferences.lowBatteryAlerted[key] != next.alerted { preferences.lowBatteryAlerted[key] = next.alerted }
+        guard next.alert != nil, preferences.lowBatteryNotifications, let batteryNotifier else { return }
+        let name = snapshot[ProductInfo.self]?.name.nilIfEmpty ?? headphones.name
+        Log.record("Low battery: \(battery.percent)%")
+        Task { await batteryNotifier.post(title: "Low Battery", body: Self.lowBatteryText(name, battery.percent)) }
+    }
+
+    static func lowBatteryText(_ name: String, _ percent: Int) -> String {
+        "\(name): \(percent)% battery remaining."
+    }
+
+    /// Posts a sample at 10% (`--test-low-battery-notification`), to see it
+    /// and grant permission without draining the headphones.
+    public func postTestLowBatteryNotification() async {
+        await coordinator.refreshPaired()
+        let name = coordinator.headphones?.name ?? coordinator.paired.first?.name ?? "Headphones"
+        await batteryNotifier?.post(title: "Low Battery", body: Self.lowBatteryText(name, 10))
+    }
+
+    // MARK: - Mode shortcut
+
+    /// Starts listening for the mode shortcut. The app calls this; tests don't.
+    public func enableModeShortcut() {
+        if modeHotKey == nil { modeHotKey = GlobalHotKey() }
+        applyModeShortcut()
+    }
+
+    /// nil turns the shortcut off.
+    public func setModeShortcut(_ shortcut: GlobalShortcut?) {
+        preferences.modeShortcut = shortcut
+        applyModeShortcut()
+        Log.record("Mode shortcut: \(shortcut?.symbols ?? "off")\(modeShortcutTaken ? " (taken by another app)" : "")")
+    }
+
+    /// While a new shortcut is being typed, so the current one doesn't fire.
+    public func suspendModeShortcut() { modeHotKey?.unregister() }
+    public func resumeModeShortcut() { applyModeShortcut() }
+
+    private func applyModeShortcut() {
+        guard let modeHotKey else { return }
+        guard let shortcut = preferences.modeShortcut else {
+            modeHotKey.unregister()
+            modeShortcutTaken = false
+            return
+        }
+        modeShortcutTaken = !modeHotKey.register(shortcut) { [weak self] in self?.onModeShortcut?() }
     }
 
     func refreshHammerspoonStatus() {
@@ -534,4 +602,8 @@ public final class AppModel {
         refreshMacAudio()
         if stillAvailable { message = .macAudioDidNotDisconnect }
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

@@ -33,6 +33,8 @@ public final class ConnectionCoordinator {
 
     /// Called once per new session, before it starts loading.
     @ObservationIgnored public var onSessionStarted: (@MainActor (DeviceSession) async -> Void)?
+    /// Called when the attached headphones report a new battery state.
+    @ObservationIgnored public var onBatteryChanged: (@MainActor (PairedHeadphones, DeviceSnapshot) -> Void)?
     /// Called after every scan of the paired headphones.
     @ObservationIgnored public var onPairedChanged: (@MainActor ([PairedHeadphones]) -> Void)?
 
@@ -209,7 +211,9 @@ public final class ConnectionCoordinator {
 
     private func apply(_ snapshot: DeviceSnapshot, generation: Int) {
         guard generation == sessionGeneration else { return }
+        let batteryChanged = snapshot[Battery.self] != nil && snapshot[Battery.self] != self.snapshot?[Battery.self]
         self.snapshot = snapshot
+        if batteryChanged, let headphones { onBatteryChanged?(headphones, snapshot) }
         if case .closed(let reason) = snapshot.phase { lastLinkLoss = reason }
         if snapshot.phase != loggedPhase {
             loggedPhase = snapshot.phase

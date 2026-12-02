@@ -29,6 +29,10 @@ struct SettingsMenu: View {
                 get: { preferences.showBatteryInMenuBar },
                 set: { model.setShowBatteryInMenuBar($0) }
             ))
+            Button("Noise Mode Shortcut: \(preferences.modeShortcut?.symbols ?? "Off")…") {
+                actions.openShortcutSettings()
+            }
+            Toggle("Low Battery Notifications", isOn: $preferences.lowBatteryNotifications)
             Toggle("Ask Which Device to Disconnect", isOn: $preferences.confirmBeforeSwitch)
             Toggle("Show Disconnected Devices", isOn: $preferences.showDisconnectedDevices)
             Toggle("Show Unnamed Devices", isOn: $preferences.showUnnamedDevices)
@@ -54,6 +58,8 @@ struct SettingsMenu: View {
                 }
             }
             Divider()
+            Button("Check for Updates…") { Task { await model.checkForUpdates() } }
+                .disabled(model.update == .checking || model.update == .installing)
             Button("Save Diagnostic Report…") { Task { await model.saveDiagnosticReport() } }
                 .disabled(model.reportProgress != nil)
             Button("Setup Guide…") { actions.openSetupGuide() }

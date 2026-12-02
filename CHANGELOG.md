@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- **Check for Updates…** in the gear menu. When GitHub has a newer release,
+  **Install & Relaunch** downloads its zip, verifies it against the
+  release's SHA256SUMS.txt, the bundle ID, the version and the code
+  signature, replaces the app (putting the old one back if anything fails)
+  and relaunches. bosectl only goes online when you choose this.
+- **Noise mode shortcut**: **⌃⌥N** switches to the next noise mode from
+  any app, with a brief on-screen label naming it. Gear menu > Noise Mode
+  Shortcut… to record a different one or turn it off. If another app
+  already uses the combination, bosectl says so. Works without
+  Accessibility permission. QC35-generation headphones step noise
+  cancelling Off → Low → High.
+- **Low battery notifications**, like AirPods: a notification at 20% and
+  again at 10%, once each per discharge. A level that wobbles around a
+  threshold doesn't repeat it, and neither does reconnecting or relaunching;
+  they come back after the headphones charge. Nothing is sent while
+  charging. Gear menu > Low Battery Notifications (on by default). macOS
+  asks for permission the first time.
+
 ## 2.3.0 — 2026-12-02
 
 - **Save Diagnostic Report…** in the gear menu, for testers who don't use
