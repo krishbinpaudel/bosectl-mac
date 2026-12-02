@@ -7,8 +7,13 @@ struct Banners: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            if let progress = model.reportProgress {
+                banner(symbol: "doc.text.magnifyingglass", tint: .accentColor,
+                       title: "Saving diagnostic report", text: progress, dismiss: nil)
+            }
             if let message = model.message ?? linkLossMessage {
-                banner(symbol: "exclamationmark.triangle.fill", tint: .orange, title: nil, text: message.text) {
+                banner(symbol: message.isInfo ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
+                       tint: message.isInfo ? .green : .orange, title: nil, text: message.text) {
                     model.dismissMessage()
                 }
             }
@@ -23,7 +28,7 @@ struct Banners: View {
     }
 
     private var hasBanner: Bool {
-        model.message != nil || linkLossMessage != nil || model.snapshot?[PairingMode.self]?.active == true
+        model.message != nil || linkLossMessage != nil || model.reportProgress != nil || model.snapshot?[PairingMode.self]?.active == true
     }
 
     /// Shown after the link drops on its own, until the user reconnects.

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Save Diagnostic Report…** in the gear menu, for testers who don't use
+  the terminal. It saves a zip on the Desktop with a summary (Mac, macOS,
+  paired headphones, session state), a read-only scan of everything the
+  headphones answer (the `bose-probe dump` format), the logs, this run's
+  detailed log and recent crash reports, then shows it in Finder.
+- **Protocol log**: every packet to and from the headphones is written to
+  `~/Library/Logs/bosectl-protocol.log` (1 MB, plus one older file), and
+  session progress (what was discovered, which features loaded) to
+  `bosectl.log`.
+- `bose-probe dump` shares the app's scan, and now reads the headphones'
+  name correctly.
+
 ## 2.2.0 — 2026-12-01
 
 - **One-click Hammerspoon setup**: the app now ships the helper. Gear menu >

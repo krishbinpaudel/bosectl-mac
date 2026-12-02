@@ -721,3 +721,70 @@ private func ready(_ coordinator: ConnectionCoordinator) async -> Bool {
         }
     }
 }
+
+@Suite @MainActor struct DiagnosticReportTests {
+    func destination() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ReportTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    func contents(of zip: URL) throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        process.arguments = ["-l", zip.path]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try process.run()
+        process.waitUntilExit()
+        return String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    }
+
+    @Test func savesAReportWithAScanThenReconnects() async throws {
+        let env = FakeEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        var revealed: URL?
+        model.reportDestination = try destination()
+        model.revealReport = { revealed = $0 }
+
+        await model.saveDiagnosticReport()
+
+        let zip = try #require(revealed)
+        let listing = try contents(of: zip)
+        #expect(listing.contains("summary.txt"))
+        #expect(listing.contains("headphones-scan.json"))
+        #expect(model.message == .reportSaved(zip.lastPathComponent))
+        #expect(model.reportProgress == nil)
+        #expect(await ready(coordinator))
+        #expect(env.openCount == 3)   // the session, the scan, the session again
+    }
+
+    @Test func savesAReportEvenWithoutHeadphones() async throws {
+        let env = FakeEnvironment(connected: false, audio: false)
+        let (model, _) = makeApp(env)
+        var revealed: URL?
+        model.reportDestination = try destination()
+        model.revealReport = { revealed = $0 }
+
+        await model.saveDiagnosticReport()
+
+        let zip = try #require(revealed)
+        let listing = try contents(of: zip)
+        #expect(listing.contains("summary.txt"))
+        #expect(!listing.contains("headphones-scan.json"))
+        #expect(env.openCount == 0)
+    }
+
+    @Test func summaryDescribesTheMacAndPairedHeadphones() async {
+        let env = FakeEnvironment()
+        let (model, coordinator) = makeApp(env)
+        coordinator.start()
+        #expect(await ready(coordinator))
+        let text = model.diagnosticsSummary()
+        #expect(text.contains("macOS"))
+        #expect(text.contains("paired: Bose QC Headphones"))
+        #expect(text.contains("product 0x4075"))
+    }
+}

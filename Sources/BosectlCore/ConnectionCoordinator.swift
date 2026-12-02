@@ -43,6 +43,9 @@ public final class ConnectionCoordinator {
     @ObservationIgnored private var preferredInMemory: BluetoothAddress?
     @ObservationIgnored private var listeners: [Task<Void, Never>] = []
     @ObservationIgnored private var sessionGeneration = 0
+    /// While set, nothing attaches (another reader has the channel).
+    @ObservationIgnored private var attachHeld = false
+    @ObservationIgnored private var loggedPhase: DeviceSnapshot.Phase?
 
     public init(environment: any HeadphoneEnvironment, preferences: Preferences? = nil) {
         self.environment = environment
@@ -123,6 +126,18 @@ public final class ConnectionCoordinator {
         await session.close()
     }
 
+    /// Closes the session and keeps it closed while `body` uses the channel
+    /// to the headphones (nil when none are connected), then attaches again.
+    public func withChannelReleased<T>(_ body: (PairedHeadphones?) async -> T) async -> T {
+        let target = session != nil ? headphones : await candidate()
+        attachHeld = true
+        await detach()
+        let result = await body(target)
+        attachHeld = false
+        await attachIfAvailable()
+        return result
+    }
+
     /// The user acknowledged the link-loss notice.
     public func clearLinkLoss() { lastLinkLoss = nil }
 
@@ -161,7 +176,7 @@ public final class ConnectionCoordinator {
     }
 
     private func attach(_ target: PairedHeadphones, userInitiated: Bool) async {
-        guard !isBusy else { return }
+        guard !isBusy, !attachHeld else { return }
         state = .attaching(target.address)
         headphones = target
         lastLinkLoss = nil
@@ -179,6 +194,7 @@ public final class ConnectionCoordinator {
         sessionGeneration += 1
         let generation = sessionGeneration
         self.session = session
+        loggedPhase = nil
         state = .attached(target.address)
         Log.record("Attached to \(target.name) [\(target.identity.map(String.init(describing:)) ?? "no Device ID")]")
 
@@ -195,6 +211,26 @@ public final class ConnectionCoordinator {
         guard generation == sessionGeneration else { return }
         self.snapshot = snapshot
         if case .closed(let reason) = snapshot.phase { lastLinkLoss = reason }
+        if snapshot.phase != loggedPhase {
+            loggedPhase = snapshot.phase
+            logPhase(snapshot)
+        }
+    }
+
+    /// Session progress for the shareable log: what was found and what loaded.
+    private func logPhase(_ snapshot: DeviceSnapshot) {
+        switch snapshot.phase {
+        case .ready:
+            let capabilities = snapshot.capabilities.map {
+                "\($0.source.rawValue), \($0.addresses.count) functions"
+            } ?? "none"
+            Log.record("Ready: profile \(snapshot.profileName); capabilities \(capabilities); features "
+                       + snapshot.activeFeatures.map(\.rawValue).sorted().joined(separator: ", "))
+        case .closed(let reason):
+            Log.record("Session phase: closed (\(reason))")
+        default:
+            Log.record("Session phase: \(snapshot.phase)")
+        }
     }
 
     private func sessionEnded(generation: Int) {

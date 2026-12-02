@@ -41,6 +41,12 @@ public final class LiveHeadphoneEnvironment: HeadphoneEnvironment {
 
     public func openChannel(for headphones: PairedHeadphones,
                             profile: ProductProfile) async throws(TransportError) -> any ByteChannel {
-        try await RFCOMMByteChannel.open(address: headphones.address, preferredChannels: profile.preferredChannels)
+        let label = profile.shortName ?? headphones.name
+        Log.protocolFile.write("\(label) opening [\(headphones.identity.map(String.init(describing:)) ?? "no Device ID"), "
+                               + "profile \(profile.displayName)]")
+        let channel = try await RFCOMMByteChannel.open(address: headphones.address,
+                                                       preferredChannels: profile.preferredChannels)
+        Log.protocolFile.write("\(label) open on RFCOMM channel \(channel.channelID)")
+        return TracingByteChannel(channel, label: label, sink: Log.protocolFile)
     }
 }

@@ -65,7 +65,7 @@ bosectl runs.
   shows those. See [Supported headphones](#supported-headphones).
 - **Rebuilt as layered Swift modules**: protocol, transport, device features,
   macOS integration and UI. Dependencies only point downward, and each
-  module has its own tests (301 unit tests, no hardware needed).
+  module has its own tests (307 unit tests, no hardware needed).
 - **Event-driven Bluetooth.** A dedicated thread sleeps until Bluetooth has
   data. No busy-wait loop, no polling watchdog, no fixed sleeps. Every
   command is confirmed by the headphones' reply.
@@ -126,7 +126,7 @@ connection at a time. Your settings come across automatically.
   disconnect it. When both audio connections are in use, bosectl drops the
   non-Mac device, or asks you which one if you turn that on in the gear menu.
 - **Gear menu**: rename the headphones, the battery in the menu bar, launch
-  at login, the Hammerspoon helper, show or hide disconnected and unnamed devices, power off, the
+  at login, the Hammerspoon helper, a diagnostic report, show or hide disconnected and unnamed devices, power off, the
   setup guide.
 - **Spotlight / Siri / Shortcuts**: search "ANC", "aware", "spatial",
   "battery", "connect" or "multipoint".
@@ -159,8 +159,24 @@ bosectl once first so the list exists. While bosectl isn't running you
 can't use it to connect the headphones; connect them from Bluetooth settings
 and bosectl starts on its own.
 
-Diagnostics go to `~/Library/Logs/bosectl.log` (capped at 512 KB). Attach it
-to bug reports.
+### Reporting a problem
+
+No terminal needed:
+
+1. Connect the headphones to the Mac and try whatever doesn't work, so it's
+   in the log.
+2. Open the panel, click the gear and choose **Save Diagnostic Report…**.
+   It takes up to a minute while bosectl reads the headphones. Audio keeps
+   playing, but the controls pause until it's done.
+3. A file named `bosectl-report-<date>.zip` appears on your Desktop. Send it
+   with a sentence about what went wrong.
+
+The report is read-only: it never changes a setting on the headphones. It
+holds the connection log, every packet exchanged with the headphones,
+everything they answer to a read, your macOS version and Mac model, and any
+bosectl crash reports. It also contains the names of your headphones and of
+the phones and computers paired with them, so only send it to someone you
+trust. Nothing is sent anywhere by bosectl itself.
 
 ## Build from source
 

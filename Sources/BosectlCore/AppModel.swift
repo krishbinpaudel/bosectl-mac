@@ -44,6 +44,10 @@ public final class AppModel {
     public var pendingSwitch: PeerSwitchPrompt?
     /// Whether the Hammerspoon helper can be, or already is, set up.
     public private(set) var hammerspoonStatus: HammerspoonHelper.Status = .unavailable
+    /// What a diagnostic report being saved is doing; nil when none is.
+    public private(set) var reportProgress: String?
+    @ObservationIgnored var reportDestination = DiagnosticReport.desktop
+    @ObservationIgnored var revealReport: @MainActor (URL) -> Void = { DiagnosticReport.reveal($0) }
 
     @ObservationIgnored var hammerspoonHelper = HammerspoonHelper()
     @ObservationIgnored var hammerspoonInstalled: @MainActor () -> Bool = { HammerspoonApp.isInstalled }
@@ -345,7 +349,25 @@ public final class AppModel {
     // MARK: - Diagnostics
 
     public func copyDiagnostics() -> String {
-        var lines = ["bosectl diagnostics"]
+        (diagnosticsLines() + ["--- log ---"] + Log.file.tail(200)).joined(separator: "\n")
+    }
+
+    /// What bosectl knows right now, for a diagnostic report.
+    func diagnosticsSummary() -> String {
+        diagnosticsLines().joined(separator: "\n")
+    }
+
+    private func diagnosticsLines() -> [String] {
+        var lines = ["bosectl diagnostics"] + DiagnosticReport.systemLines()
+        for headphones in coordinator.paired {
+            lines.append("paired: \(headphones.name) [\(headphones.address)] "
+                         + "\(headphones.identity.map(String.init(describing:)) ?? "no Device ID record"), "
+                         + "connected=\(headphones.connected) audio=\(environment.audioAvailable(for: headphones.address))")
+        }
+        if coordinator.paired.isEmpty { lines.append("paired: no Bose headphones found") }
+        lines.append("state: \(coordinator.state)")
+        if let reason = coordinator.lastLinkLoss { lines.append("last link loss: \(reason)") }
+        if let message { lines.append("showing: \(message.text)") }
         if let headphones = coordinator.headphones {
             lines.append("headphones: \(headphones.name) [\(headphones.address)]")
         }
@@ -361,9 +383,56 @@ public final class AppModel {
             lines.append("features: \(snapshot.activeFeatures.map(\.rawValue).sorted().joined(separator: ", "))")
         }
         lines.append("mac audio: \(macAudioAvailable)")
-        lines.append("--- log ---")
-        lines.append(contentsOf: Log.file.tail(200))
-        return lines.joined(separator: "\n")
+        return lines
+    }
+
+    /// Collects logs and a read-only scan of the headphones into a zip on the
+    /// Desktop and shows it in Finder. The control connection is closed for
+    /// the scan (up to a minute) and reopened after.
+    public func saveDiagnosticReport() async {
+        guard reportProgress == nil else { return }
+        message = nil
+        reportProgress = "Gathering logs…"
+        defer { reportProgress = nil }
+        Log.record("Saving a diagnostic report")
+        var summary = diagnosticsLines()
+
+        let scan: DeviceScanReport? = await coordinator.withChannelReleased { target in
+            guard let target else {
+                summary.append("scan: skipped, no headphones connected to this Mac")
+                return nil
+            }
+            reportProgress = "Reading the headphones…"
+            let profile = ProductProfiles.profile(for: target.identity)
+            let channel: any ByteChannel
+            do {
+                channel = try await environment.openChannel(for: target, profile: profile)
+            } catch {
+                summary.append("scan: couldn't open the channel to \(target.name): \(error)")
+                return nil
+            }
+            let report = await DeviceScan.run(channel: channel, identity: target.identity,
+                                              fallbackName: target.name) { [weak self] done, total in
+                await self?.setReportProgress("Reading the headphones… \(done * 100 / total)%")
+            }
+            summary.append("scan: \(report.responses.count) functions answered"
+                           + (report.stoppedEarly.map { ", stopped early at \($0)" } ?? ""))
+            return report
+        }
+
+        do {
+            let zip = try await DiagnosticReport.save(summary: summary.joined(separator: "\n"),
+                                                scan: try scan?.json(), to: reportDestination)
+            Log.record("Diagnostic report saved: \(zip.lastPathComponent)")
+            message = .reportSaved(zip.lastPathComponent)
+            revealReport(zip)
+        } catch {
+            message = .reportFailed(error.localizedDescription)
+        }
+    }
+
+    private func setReportProgress(_ text: String) {
+        if reportProgress != nil { reportProgress = text }
     }
 
     // MARK: - Internals

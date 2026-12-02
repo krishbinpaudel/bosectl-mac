@@ -54,10 +54,8 @@ struct SettingsMenu: View {
                 }
             }
             Divider()
-            Button("Copy Diagnostics") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(model.copyDiagnostics(), forType: .string)
-            }
+            Button("Save Diagnostic Report…") { Task { await model.saveDiagnosticReport() } }
+                .disabled(model.reportProgress != nil)
             Button("Setup Guide…") { actions.openSetupGuide() }
             Button("Open Bluetooth Settings") { actions.openBluetoothSettings() }
             let autoOff = model.snapshot?[AutoOff.self]

@@ -21,22 +21,7 @@ struct ProbeFailure: Error, CustomStringConvertible {
     let description: String
 }
 
-struct DumpReport: Codable {
-    struct Response: Codable {
-        var op: String
-        var payload: String
-    }
-
-    var identity: ProductIdentity?
-    var name: String
-    var firmware: String
-    var channel: UInt8
-    var capabilitySource: String
-    var capabilities: [String]
-    var discoveryRaw: [String: String]
-    var responses: [String: Response]
-    var unsolicited: [String: [String]]
-}
+typealias DumpReport = DeviceScanReport
 
 func hex(_ bytes: [UInt8]) -> String {
     bytes.map { String(format: "%02x", $0) }.joined(separator: " ")
@@ -111,58 +96,19 @@ func list() async {
 
 func dump(to path: String?) async throws {
     let headphones = try await connectedHeadphones()
-    let (channel, correlator) = try await open(headphones)
-    print("Connected to \(headphones.name) on RFCOMM channel \(channel.channelID). Probing…")
-
-    var unsolicited: [String: [String]] = [:]
-    let listener = Task {
-        var seen: [String: [String]] = [:]
-        for await packet in correlator.notifications {
-            seen[packet.address.description, default: []].append("\(packet.op) \(hex(packet.payload))")
-        }
-        return seen
-    }
-
     let profile = ProductProfiles.profile(for: headphones.identity)
-    let capabilities = await CapabilityResolver.resolve(correlator: correlator, profile: profile,
-                                                        knownProduct: profile.identity != nil, sweepAddresses: [])
-    var discoveryRaw: [String: String] = [:]
-    if let listing = await get(correlator, FunctionBlockListing.blocksAddress) {
-        discoveryRaw[listing.address.description] = "\(listing.op) \(hex(listing.payload))"
+    let channel = try await RFCOMMByteChannel.open(address: headphones.address,
+                                                   preferredChannels: profile.preferredChannels)
+    print("Connected to \(headphones.name) on RFCOMM channel \(channel.channelID). Probing…")
+    let report = await DeviceScan.run(channel: channel, identity: headphones.identity, channelID: channel.channelID,
+                                      fallbackName: headphones.name) { done, total in
+        print("  \(done)/\(total) blocks")
     }
-
-    var responses: [String: DumpReport.Response] = [:]
-    for block in UInt8(0)...31 where block != FunctionBlockListing.excludedBlock {
-        for function in UInt8(0)...31 {
-            let address = FunctionAddress(block, function)
-            guard let reply = await get(correlator, address) else { continue }
-            responses[address.description] = .init(op: "\(reply.op)", payload: hex(reply.payload))
-            if function == 1 {   // Kept in the dump: evidence for how blocks answer.
-                discoveryRaw[address.description] = "\(reply.op) \(hex(reply.payload))"
-            }
-        }
-        print("  fblock \(block) done")
-    }
-
-    let name = responses["1.2"].map { ByteReader.cString(((try? parseHex($0.payload)) ?? [])[...]) } ?? headphones.name
-    let firmware = responses["0.5"].flatMap { try? parseHex($0.payload) }.map { String(decoding: $0, as: UTF8.self) } ?? ""
-
-    await correlator.shutdown()
-    unsolicited = await listener.value
-
-    let report = DumpReport(
-        identity: headphones.identity, name: name,
-        firmware: firmware.trimmingCharacters(in: .controlCharacters.union(.whitespacesAndNewlines)),
-        channel: channel.channelID, capabilitySource: capabilities.source.rawValue,
-        capabilities: capabilities.addresses.map(\.description).sorted(),
-        discoveryRaw: discoveryRaw, responses: responses, unsolicited: unsolicited
-    )
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    let data = try encoder.encode(report)
+    if let stopped = report.stoppedEarly { print("Stopped early at \(stopped)") }
+    let data = try report.json()
     if let path {
         try data.write(to: URL(fileURLWithPath: path))
-        print("Wrote \(path): \(responses.count) responding functions.")
+        print("Wrote \(path): \(report.responses.count) responding functions.")
     } else {
         print(String(decoding: data, as: UTF8.self))
     }

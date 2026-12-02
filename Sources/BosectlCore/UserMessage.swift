@@ -23,7 +23,15 @@ public enum UserMessage: Equatable, Sendable {
     case featureUnavailable
     case loginItemFailed(String)
     case hammerspoonSetupFailed(String)
+    /// A diagnostic report was saved to the Desktop (file name).
+    case reportSaved(String)
+    case reportFailed(String)
     case generic(String)
+
+    /// Good news rather than a problem.
+    public var isInfo: Bool {
+        if case .reportSaved = self { true } else { false }
+    }
 
     public var text: String {
         switch self {
@@ -61,6 +69,10 @@ public enum UserMessage: Equatable, Sendable {
             "Couldn't update the login item: \(detail)"
         case .hammerspoonSetupFailed(let detail):
             "Couldn't set up Hammerspoon: \(detail)"
+        case .reportSaved(let name):
+            "Saved \(name) to your Desktop. Send that file to whoever asked for it."
+        case .reportFailed(let detail):
+            "Couldn't save the diagnostic report: \(detail)"
         case .generic(let text):
             text
         }

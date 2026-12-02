@@ -38,8 +38,10 @@ Mark each item ✅ / ❌ and note anything odd.
     wake, BoseBuddy reattaches if macOS reconnects the headphones.
 13. **Power off.** Gear → Power Off Headphones… → Power Off. The headphones
     turn off; BoseBuddy shows Not connected.
-14. **Diagnostics.** Gear → Copy Diagnostics. Paste: it lists product ID,
-    firmware, capability source and the recent log.
+14. **Diagnostics.** Gear → Save Diagnostic Report…. Within about a minute a
+    `bosectl-report-<date>.zip` appears on the Desktop and Finder shows it;
+    its `summary.txt` lists product ID, firmware and capability source, and
+    the controls come back afterwards.
 15. **Reconnect.** Gear → Reconnect. BoseBuddy closes and reopens the control
     link and shows the headphones again within a few seconds.
 16. **Panel responsiveness.** Open the panel and immediately click a mode. It

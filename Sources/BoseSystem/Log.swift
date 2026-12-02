@@ -31,6 +31,13 @@ public enum Log {
             .appendingPathComponent("Library/Logs/bosectl.log")
     )
 
+    /// Every packet to and from the headphones (see `TracingByteChannel`),
+    /// kept apart so the main log stays readable.
+    public static let protocolFile = FileLogSink(
+        url: FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/bosectl-protocol.log")
+    )
+
     /// Logs to unified logging and appends to the shareable file.
     public static func record(_ message: String, to logger: Logger = system, level: OSLogType = .default) {
         logger.log(level: level, "\(message, privacy: .public)")
