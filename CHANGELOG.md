@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.4.0 — 2026-12-02
 
 - **Check for Updates…** in the gear menu. When GitHub has a newer release,
   **Install & Relaunch** downloads its zip, verifies it against the
